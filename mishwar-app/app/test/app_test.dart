@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mishwar/admin/prices.dart';
 import 'package:mishwar/api.dart';
 import 'package:mishwar/models.dart';
 import 'package:mishwar/screens/account.dart';
@@ -208,6 +209,63 @@ void main() {
     await t.tap(find.text('إرسال التقييم'));
     await t.pump();
     expect(sent, {'stars': 4, 'comment': 'ممتاز'});
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  test('the dashboard refuses accounts that are not administrators', () async {
+    final s = Session(
+      Api(base: 'http://test', client: MockClient((_) async => reply({'access_token': 'T', 'role': 'driver'}))),
+      MemoryStore(),
+      realtime: false,
+      forAdmins: true,
+    );
+    await expectLater(s.login('0591234567', 'x'), throwsA(isA<ApiError>().having((e) => e.code, 'code', 'NOT_ADMIN')));
+    expect(s.me, isNull);
+  });
+
+  testWidgets('new prices show an example, ask first, and send exact numbers', (t) async {
+    Json? sent;
+    t.view.physicalSize = const Size(2000, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      host(
+        Scaffold(
+          body: PriceForm(
+            api: Api(
+              base: 'http://test',
+              client: MockClient((r) async {
+                sent = jsonDecode(r.body) as Json;
+                return reply({}, 201);
+              }),
+            ),
+            current: const {
+              'base_fare': '5.00',
+              'price_per_km': '2.50',
+              'rounding_step': '0.10',
+              'commission_rate': '0.0000',
+            },
+            saved: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('12.50 ₪'), findsOneWidget);
+    expect(find.textContaining('14.80 ₪'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField).at(1), '0');
+    await t.tap(find.text('اعتماد أسعار جديدة'));
+    await t.pumpAndSettle();
+    expect(find.text('رقم أكبر من صفر'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField).at(1), '3');
+    await t.enterText(find.byType(TextFormField).at(3), '7.5');
+    await t.tap(find.text('اعتماد أسعار جديدة'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(sent, isNull);
+    await t.tap(find.text('اعتماد الأسعار'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(sent, {'base_fare': '5.00', 'price_per_km': '3', 'rounding_step': '0.10', 'commission_rate': '0.0750'});
     await t.pump(const Duration(seconds: 5));
   });
 }

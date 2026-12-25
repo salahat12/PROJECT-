@@ -1,7 +1,7 @@
 """Business rules for accounts. Routers stay thin; rules live here so they can be tested."""
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -148,10 +148,10 @@ def change_password(db: Session, user: User, data: schemas.PasswordChange) -> No
 
 # ---------------------------------------------------------------- admin --
 
-def pending_drivers(db: Session) -> list[schemas.PendingDriverOut]:
+def driver_applications(db: Session, status: VerificationStatus) -> list[schemas.PendingDriverOut]:
     rows = db.execute(
         select(User, Driver).join(Driver, Driver.driver_id == User.user_id)
-        .where(Driver.verification_status == VerificationStatus.pending)
+        .where(Driver.verification_status == status)
         .order_by(User.created_at)).all()
     return [schemas.PendingDriverOut(
         user_id=u.user_id, full_name=u.full_name, phone=u.phone, national_id=d.national_id,
@@ -162,7 +162,8 @@ def pending_drivers(db: Session) -> list[schemas.PendingDriverOut]:
 
 
 def _pending_driver(db: Session, driver_id: int) -> Driver:
-    driver = db.get(Driver, driver_id)
+    # Locked, so two admins deciding at once cannot both succeed (UC-15 3b).
+    driver = db.get(Driver, driver_id, with_for_update=True)
     if driver is None:
         raise AppError(404, "NOT_FOUND", "Driver application not found.")
     if driver.verification_status != VerificationStatus.pending:
@@ -189,6 +190,13 @@ def reject_driver(db: Session, admin: User, driver_id: int, reason: str) -> Driv
     return driver
 
 
+def _on_a_ride(db: Session, user_id: int) -> bool:
+    from app.modules.rides.models import CLOSED_STATES, Ride  # the rides module depends on this one
+    return db.scalar(select(Ride.ride_id).where(
+        or_(Ride.passenger_id == user_id, Ride.driver_id == user_id),
+        Ride.status.not_in(CLOSED_STATES)).limit(1)) is not None
+
+
 def apply_account_action(db: Session, admin: User, target_id: int,
                          data: schemas.AccountActionRequest) -> AccountAction:
     """FR-89, FR-90: every action is stored with admin, time, target and reason."""
@@ -198,6 +206,9 @@ def apply_account_action(db: Session, admin: User, target_id: int,
     if target.role == Role.admin:
         raise AppError(403, "FORBIDDEN", "Actions on administrator accounts are not allowed here.")
     now = datetime.now(UTC)
+    if data.action in (AccountActionType.suspension, AccountActionType.block) and _on_a_ride(db, target_id):
+        # UC-17 1a: nobody is cut off in the middle of a trip.
+        raise AppError(409, "USER_ON_RIDE", "This user is on a ride. Try again when it ends.")
     if data.action == AccountActionType.suspension:
         if data.end_at <= now:
             raise AppError(422, "VALIDATION_ERROR", "The end date must be in the future.")
@@ -212,9 +223,9 @@ def apply_account_action(db: Session, admin: User, target_id: int,
                            reason=data.reason, start_at=now,
                            end_at=data.end_at if data.action == AccountActionType.suspension else None)
     db.add(action)
-    if data.action in (AccountActionType.suspension, AccountActionType.block):   # FR-83
-        kind = "account_suspended" if data.action == AccountActionType.suspension else "account_blocked"
-        notify(db, target.user_id, kind, reason=data.reason)
+    kinds = {AccountActionType.warning: "account_warning", AccountActionType.lift: "account_lifted",
+             AccountActionType.suspension: "account_suspended", AccountActionType.block: "account_blocked"}
+    notify(db, target.user_id, kinds[data.action], reason=data.reason)   # FR-83, UC-17 step 3
     db.commit()
     return action
 

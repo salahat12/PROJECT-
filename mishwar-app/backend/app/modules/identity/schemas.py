@@ -2,7 +2,7 @@
 import re
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.modules.identity.models import AccountActionType, Role, UserStatus, VerificationStatus
 
@@ -166,7 +166,7 @@ class RejectRequest(BaseModel):
 class AccountActionRequest(BaseModel):
     action: AccountActionType
     reason: str = Field(min_length=3, max_length=1000)
-    end_at: datetime | None = None
+    end_at: AwareDatetime | None = None
 
     @model_validator(mode="after")
     def _end_for_suspension(self):

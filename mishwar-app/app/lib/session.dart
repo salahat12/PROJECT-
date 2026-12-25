@@ -15,17 +15,19 @@ abstract class TokenStore {
 }
 
 class SecureTokenStore implements TokenStore {
+  SecureTokenStore([this._key = 'token']);
+  final String _key;
   static const _storage = FlutterSecureStorage();
   @override
-  Future<String?> read() => _storage.read(key: 'token');
+  Future<String?> read() => _storage.read(key: _key);
   @override
   Future<void> write(String? token) =>
-      token == null ? _storage.delete(key: 'token') : _storage.write(key: 'token', value: token);
+      token == null ? _storage.delete(key: _key) : _storage.write(key: _key, value: token);
 }
 
 /// The logged-in account, and the live connection that belongs to it.
 class Session extends ChangeNotifier {
-  Session(this.api, this._store, {this.realtime = true}) {
+  Session(this.api, this._store, {this.realtime = true, this.forAdmins = false}) {
     api.onSessionEnded = () {
       notice = 'انتهت الجلسة. سجّل الدخول من جديد.';
       unawaited(_clear());
@@ -35,6 +37,9 @@ class Session extends ChangeNotifier {
   final Api api;
   final TokenStore _store;
   final bool realtime;
+
+  /// The dashboard accepts administrators only (FR-85), and the mobile app everyone else.
+  final bool forAdmins;
   Json? me;
   bool starting = true;
   String? startError;
@@ -78,8 +83,8 @@ class Session extends ChangeNotifier {
   Future<void> _enter(String path, Json body) async {
     api.token = null;
     final Json r = await api.post(path, body);
-    if (r['role'] == 'admin') {
-      throw ApiError(403, 'ADMIN_ON_PHONE', 'Admins use the web dashboard.');
+    if ((r['role'] == 'admin') != forAdmins) {
+      throw ApiError(403, forAdmins ? 'NOT_ADMIN' : 'ADMIN_ON_PHONE', 'Wrong app for this account.');
     }
     api.token = r['access_token'] as String;
     await _store.write(api.token);

@@ -20,6 +20,8 @@ TEXTS = {
     "no_driver_found": ("لم نجد سائقاً", "لا يوجد سائق متاح الآن. حاول مرة أخرى بعد قليل."),
     "application_approved": ("تم قبول طلبك", "يمكنك الآن الاتصال واستقبال الرحلات."),
     "application_rejected": ("لم يُقبل طلبك", "سبب الرفض: {reason}"),
+    "account_warning": ("تنبيه من إدارة مشوار", "{reason}"),
+    "account_lifted": ("عاد حسابك للعمل", "يمكنك استخدام مشوار من جديد."),
     "account_suspended": ("تم إيقاف حسابك مؤقتاً", "السبب: {reason}"),
     "account_blocked": ("تم حظر حسابك", "السبب: {reason}"),
 }

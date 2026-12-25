@@ -27,14 +27,32 @@ flutter run --dart-define=API_URL=http://COMPUTER-IP:8000/api/v1       # a real 
 flutter run -d chrome --web-port 5000 --dart-define=API_URL=http://localhost:8000/api/v1
 ```
 
-Driver applications are approved from http://localhost:8000/docs (`POST /admin/drivers/{id}/approve`) until the
-admin dashboard is built.
+## Admin dashboard (web)
+
+Same project, second entry point (decision D-13). Administrators only (FR-85):
+
+```
+flutter run -d chrome --web-port 5000 -t lib/main_admin.dart --dart-define=API_URL=http://localhost:8000/api/v1
+```
+
+| Page | Use case / FRs |
+|---|---|
+| Trips: live list and map, status history, offers, filters, day, unpaid rides | UC-16; FR-88 |
+| Driver applications: approve, or reject with a reason | UC-15; FR-86, FR-87 |
+| Accounts: search, warn, suspend until a day, block, reactivate | UC-17; FR-89 |
+| Prices: new version with an example before confirming, and earlier versions | UC-18; FR-91 |
+| Action log, read-only | FR-90 |
+
+Run the app and the dashboard in different ports or browsers only if both are needed at once; add the second
+address to `CORS_ORIGINS`. Not built: ID and licence photos (the admin must check the originals), complaints and
+reports (Build Step 2), and different permission levels for admins.
 
 ## Tests
 
-`flutter test` (10 tests). On 25 Dec 2026 a full ride was also run in two browser windows (passenger and
+`flutter test` (12 tests). On 25 Dec 2026 a full ride was also run in two browser windows (passenger and
 driver) against the real backend and OSRM: registration, live approval, address search, quote, request, offer, tracking,
-cash, ratings, history, no driver found, and cancellation during an offer. **The app has not been run on an
+cash, ratings, history, no driver found, and cancellation during an offer. The dashboard was run the same way,
+on a desktop and a phone-size window. **The app has not been run on an
 Android or iOS phone yet.**
 
 ## Before the pilot

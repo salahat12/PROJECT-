@@ -43,12 +43,12 @@ after N offers the ride ends as No Driver Found. Every offer is stored for the f
 **Database rules.** One active ride per passenger and per driver, and one open offer per ride, are
 enforced by partial unique indexes, so even two requests at the same moment cannot break them.
 
-**Placeholder values (must be agreed before the pilot).** R = 3 km, T = 20 s, N = 5, W = 5 min and the
-24 h rating window come from Chapter 3. The service-area box and the first fare-settings version do not
-all have a source: base 1.00 and 0.30 per km are the sample values of Appendix 3-B, while the 0.10
-rounding step and the **10 % commission were chosen by the developer only so the system runs**.
-An admin replaces prices with `POST /api/v1/admin/fare-settings`; the rest are environment settings
-in `app/core/config.py`.
+**Pilot prices (migration 0004).** Base ₪5.00, ₪2.50 per km, rounding ₪0.10, commission 0, approved by the team
+leader on 25 Dec 2026 for the closed pilot only. They are estimates without a market source: collect real taxi
+fares in Ramallah before any public use. 3 km costs ₪12.50, and ₪14.80 for Comfort Car 4.
+
+**Placeholder values (must be agreed before the pilot).** R = 3 km, T = 20 s, N = 5, W = 5 min, the 24 h rating
+window and the service-area box. They are environment settings in `app/core/config.py`.
 
 **Routing.** `OSRM_URL` points to an OSRM server (decision: OSM + OSRM). The public demo server is
 for development only; the pilot needs the team's own OSRM with the Palestine extract.
@@ -79,6 +79,13 @@ locked by database triggers after completion (FR-39, FR-105).
 **Not built yet:** sending push notifications to a closed app (needs the team's Firebase project and key),
 vehicle factors inside the versioned fare settings (part of FR-41), hiding comments (FR-80), trip sharing,
 photo upload, and the Dijkstra/A* experiment (FR-96 to FR-98).
+
+## Admin dashboard endpoints
+
+`GET /api/v1/admin/overview`, `/rides` (active, status, day, user, unpaid), `/rides/{id}/offers`, `/drivers?status=`,
+`/users?q=`, `/users/{id}`, `/fare-settings/history` and `/audit` (FR-86, FR-88 to FR-91). The dashboard itself is
+in `../app` (`lib/main_admin.dart`). An account on an active ride cannot be suspended or blocked until the ride ends;
+the "apply after the ride" option of UC-17 1a is not built.
 
 ## Run locally with Docker
 

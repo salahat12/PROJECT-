@@ -1,5 +1,5 @@
 """Rides endpoints (Appendix 3-A, Build Step 2)."""
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -127,13 +127,6 @@ def accept(offer_id: int, user: User = Depends(driver_only), db: Session = Depen
 def reject(offer_id: int, user: User = Depends(driver_only), db: Session = Depends(get_db)):
     service.reject_offer(db, user, offer_id)
     return Response(status_code=204)
-
-
-@admin_rides_router.get("/rides", response_model=list[schemas.RideOut])
-def monitor_rides(status_filter: RideStatus | None = Query(default=None, alias="status"),
-                  admin: User = Depends(admin_only), db: Session = Depends(get_db)):
-    """FR-88: monitor trips."""
-    return [service.ride_out(db, r, admin) for r in service.admin_rides(db, status_filter)]
 
 
 @admin_rides_router.get("/fare-settings", response_model=schemas.FareSettingsOut)

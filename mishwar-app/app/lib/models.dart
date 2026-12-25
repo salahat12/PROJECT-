@@ -5,6 +5,9 @@ import 'api.dart';
 /// Money arrives as text such as "12.50", so it is never rounded by the app.
 String money(Object? value) => '$value ₪';
 
+/// Keeps plate, phone and licence numbers left to right inside Arabic text.
+String ltr(Object? value) => '\u2066$value\u2069';
+
 String km(Object? value) => '${double.parse('$value').toStringAsFixed(1)} كم';
 
 String minutes(Object? value) {

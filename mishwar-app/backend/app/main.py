@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
+from app.modules.admin.router import router as dashboard_router
 from app.modules.identity.router import admin_router, auth_router, me_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.ratings.router import router as ratings_router
@@ -66,7 +67,8 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     for r in (auth_router, me_router, admin_router, fares_router, rides_router, driver_router,
-              offers_router, admin_rides_router, notifications_router, ratings_router):
+              offers_router, admin_rides_router, notifications_router, ratings_router,
+              dashboard_router):
         api.include_router(r)
     app.include_router(api)
     return app

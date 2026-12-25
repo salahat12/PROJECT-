@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends
+from fastapi import status as http
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.modules.identity import schemas, service
 from app.modules.identity.deps import AuthContext, current_user, get_auth, require_role
-from app.modules.identity.models import Role, User
+from app.modules.identity.models import Role, User, VerificationStatus
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 me_router = APIRouter(prefix="/me", tags=["profile"])
@@ -20,7 +21,7 @@ def _me(user: User) -> schemas.MeOut:
     return out
 
 
-@auth_router.post("/register/passenger", status_code=status.HTTP_201_CREATED,
+@auth_router.post("/register/passenger", status_code=http.HTTP_201_CREATED,
                   response_model=schemas.TokenResponse)
 def register_passenger(body: schemas.PassengerRegister, db: Session = Depends(get_db)):
     """UC-01. The passenger is logged in straight after registration (FR-01)."""
@@ -28,7 +29,7 @@ def register_passenger(body: schemas.PassengerRegister, db: Session = Depends(ge
     return service.login(db, schemas.LoginRequest(phone=body.phone, password=body.password))
 
 
-@auth_router.post("/register/driver", status_code=status.HTTP_201_CREATED,
+@auth_router.post("/register/driver", status_code=http.HTTP_201_CREATED,
                   response_model=schemas.TokenResponse)
 def register_driver(body: schemas.DriverRegister, db: Session = Depends(get_db)):
     """UC-02. The driver can log in, but cannot go online until approved (UC-03 alt. 5a)."""
@@ -41,7 +42,7 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db)):
     return service.login(db, body)
 
 
-@auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+@auth_router.post("/logout", status_code=http.HTTP_204_NO_CONTENT)
 def logout(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)):
     service.logout(db, auth.user, auth.jti, auth.expires_at)
 
@@ -58,31 +59,32 @@ def patch_me(body: schemas.MeUpdate,
     return _me(service.update_me(db, user, body))
 
 
-@me_router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+@me_router.post("/password", status_code=http.HTTP_204_NO_CONTENT)
 def change_password(body: schemas.PasswordChange, user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
     service.change_password(db, user, body)
 
 
 @admin_router.get("/drivers", response_model=list[schemas.PendingDriverOut])
-def list_pending_drivers(_: User = Depends(admin_only), db: Session = Depends(get_db)):
-    """FR-86. Only status=pending is supported in this step."""
-    return service.pending_drivers(db)
+def list_drivers(status: VerificationStatus = VerificationStatus.pending, _: User = Depends(admin_only),
+                 db: Session = Depends(get_db)):
+    """FR-86, UC-15: applications with this status, oldest first."""
+    return service.driver_applications(db, status)
 
 
-@admin_router.post("/drivers/{driver_id}/approve", status_code=status.HTTP_204_NO_CONTENT)
+@admin_router.post("/drivers/{driver_id}/approve", status_code=http.HTTP_204_NO_CONTENT)
 def approve_driver(driver_id: int, admin: User = Depends(admin_only),
                    db: Session = Depends(get_db)):
     service.approve_driver(db, admin, driver_id)
 
 
-@admin_router.post("/drivers/{driver_id}/reject", status_code=status.HTTP_204_NO_CONTENT)
+@admin_router.post("/drivers/{driver_id}/reject", status_code=http.HTTP_204_NO_CONTENT)
 def reject_driver(driver_id: int, body: schemas.RejectRequest, admin: User = Depends(admin_only),
                   db: Session = Depends(get_db)):
     service.reject_driver(db, admin, driver_id, body.reason)
 
 
-@admin_router.post("/users/{user_id}/actions", status_code=status.HTTP_201_CREATED,
+@admin_router.post("/users/{user_id}/actions", status_code=http.HTTP_201_CREATED,
                    response_model=schemas.AccountActionOut)
 def account_action(user_id: int, body: schemas.AccountActionRequest,
                    admin: User = Depends(admin_only), db: Session = Depends(get_db)):

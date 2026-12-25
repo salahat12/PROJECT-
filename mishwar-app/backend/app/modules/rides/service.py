@@ -272,13 +272,6 @@ def my_rides(db: Session, user: User, limit: int = 50) -> list[Ride]:
                            .order_by(Ride.requested_at.desc()).limit(limit)))
 
 
-def admin_rides(db: Session, status: RideStatus | None, limit: int = 100) -> list[Ride]:
-    q = select(Ride).order_by(Ride.requested_at.desc()).limit(limit)
-    if status:
-        q = q.where(Ride.status == status)
-    return list(db.scalars(q))
-
-
 # ---------- cancellation (UC-08) ----------
 
 def cancel(db: Session, user: User, ride_id: int, data: schemas.CancelRequest,
