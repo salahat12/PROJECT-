@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'people.dart';
 import 'prices.dart';
+import 'today.dart';
 import 'trips.dart';
 
 class AdminLogin extends StatefulWidget {
@@ -74,6 +75,7 @@ class _AdminLoginState extends State<AdminLogin> {
 }
 
 enum Section {
+  today('اليوم', Icons.dashboard_outlined),
   trips('الرحلات', Icons.route_outlined),
   drivers('طلبات السائقين', Icons.assignment_ind_outlined),
   users('الحسابات', Icons.people_outline),
@@ -93,8 +95,9 @@ class Dashboard extends StatefulWidget {
 }
 
 class _DashboardState extends State<Dashboard> {
-  Section _section = Section.trips;
+  Section _section = Section.today;
   int? _user;
+  int? _ride;
   Json? _counts;
   bool _offline = false;
   late final Timer _tick = Timer.periodic(const Duration(seconds: 8), (_) => _count());
@@ -125,6 +128,12 @@ class _DashboardState extends State<Dashboard> {
   void _go(Section s) => setState(() {
     _section = s;
     _user = null;
+    _ride = null;
+  });
+
+  void _openRide(int id) => setState(() {
+    _section = Section.trips;
+    _ride = id;
   });
 
   void _openUser(int id) => setState(() {
@@ -137,32 +146,70 @@ class _DashboardState extends State<Dashboard> {
     final wide = MediaQuery.sizeOf(context).width >= 1000;
     final api = widget.session.api;
     final body = switch (_section) {
-      Section.trips => TripsPage(api: api, counts: _counts, openUser: _openUser),
+      Section.today => TodayPage(
+        api: api,
+        name: '${widget.session.me?['full_name'] ?? ''}'.split(' ').first,
+        counts: _counts,
+        openRide: _openRide,
+        openUser: _openUser,
+        openDrivers: () => _go(Section.drivers),
+      ),
+      Section.trips => TripsPage(key: ValueKey(_ride), api: api, counts: _counts, selected: _ride, openUser: _openUser),
       Section.drivers => DriversPage(api: api, changed: _count),
       Section.users => UsersPage(key: ValueKey(_user), api: api, selected: _user),
       Section.prices => PricesPage(api: api),
       Section.log => LogPage(api: api, openUser: _openUser),
     };
     final nav = _Nav(section: _section, counts: _counts, go: _go, session: widget.session);
+    final page = Column(
+      children: [
+        if (_offline) const SizedBox(width: double.infinity, child: OfflineBar()),
+        Expanded(child: body),
+      ],
+    );
+    if (!wide) {
+      return Scaffold(
+        backgroundColor: _page,
+        appBar: AppBar(title: Text(_section.label), backgroundColor: _page),
+        drawer: Drawer(
+          child: DecoratedBox(decoration: _soft, child: nav),
+        ),
+        body: page,
+      );
+    }
     return Scaffold(
-      appBar: wide ? null : AppBar(title: Text(_section.label)),
-      drawer: wide ? null : Drawer(backgroundColor: C.olive, child: nav),
-      body: Row(
-        children: [
-          if (wide) SizedBox(width: 236, child: nav),
-          Expanded(
-            child: Column(
-              children: [
-                if (_offline) const SizedBox(width: double.infinity, child: OfflineBar()),
-                Expanded(child: body),
-              ],
+      body: DecoratedBox(
+        decoration: _soft,
+        child: Row(
+          children: [
+            SizedBox(width: 244, child: nav),
+            Expanded(
+              child: Container(
+                margin: const EdgeInsetsDirectional.fromSTEB(0, 10, 10, 10),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: _page,
+                  borderRadius: BorderRadius.circular(26),
+                  boxShadow: const [BoxShadow(color: Color(0x2615241C), blurRadius: 34, offset: Offset(0, 10))],
+                ),
+                child: Material(color: Colors.transparent, child: page),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
+
+const _page = Color(0xFFF7F8F5);
+const _soft = BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+    colors: [Color(0xFFF6E9AE), Color(0xFFD5E6D9), Color(0xFFCFDFE9)],
+  ),
+);
 
 class _Nav extends StatelessWidget {
   const _Nav({required this.section, required this.counts, required this.go, required this.session});
@@ -172,56 +219,129 @@ class _Nav extends StatelessWidget {
   final Session session;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: C.olive,
-    child: SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(22, 22, 22, 26),
-            child: Text(
-              'مشوار',
-              style: TextStyle(fontFamily: 'ReemKufi', fontSize: 34, color: C.taxi, fontWeight: FontWeight.w700),
-            ),
-          ),
-          for (final s in Section.values) _item(context, s),
-          const Spacer(),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            child: Text('${session.me?['full_name'] ?? ''}', style: const TextStyle(color: Color(0xFFD4E2D9))),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextButton.icon(
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.white,
-                alignment: AlignmentDirectional.centerStart,
-                minimumSize: const Size.fromHeight(48),
+  Widget build(BuildContext context) {
+    final c = counts;
+    final waiting = c?['pending_drivers'] as int? ?? 0;
+    return Material(
+      color: Colors.transparent,
+      child: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(24, 18, 22, 16),
+                    child: Text(
+                      'مشوار',
+                      style: TextStyle(
+                        fontFamily: 'ReemKufi',
+                        fontSize: 34,
+                        color: C.olive,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  for (final s in Section.values) _item(context, s, waiting),
+                  if (c != null) ...[
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(26, 18, 22, 6),
+                      child: Text(
+                        'الآن',
+                        style: TextStyle(color: Color(0xFF46544B), fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    _now('على الطريق', c['active_rides'], const Color(0xFFA8481F)),
+                    _now('سائقون متصلون', c['online_drivers'], const Color(0xFF1F7A45)),
+                    _now('غير مدفوعة', c['unpaid_rides'], C.danger),
+                  ],
+                  const Spacer(),
+                  const SizedBox(height: 14),
+                  if (c != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Transform.rotate(
+                        angle: -.015,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF6CF),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x1F15241C), blurRadius: 14, offset: Offset(0, 5)),
+                            ],
+                          ),
+                          child: Text(
+                            waiting == 0
+                                ? 'لا طلبات سائقين بانتظارك'
+                                : waiting == 1
+                                ? 'طلب سائق واحد بانتظار قرارك'
+                                : 'بانتظار قرارك $waiting من طلبات السائقين',
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, height: 1.5),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 14, 22, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 4),
+                            child: Text(
+                              '${session.me?['full_name'] ?? ''}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                        IconButton(onPressed: session.logout, tooltip: 'تسجيل الخروج', icon: const Icon(Icons.logout)),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              onPressed: session.logout,
-              icon: const Icon(Icons.logout),
-              label: const Text('تسجيل الخروج'),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _now(String label, Object? n, Color color) => Padding(
+    padding: const EdgeInsets.fromLTRB(26, 4, 26, 4),
+    child: Row(
+      spacing: 9,
+      children: [
+        CircleAvatar(radius: 5, backgroundColor: color),
+        Expanded(child: Text(label, style: const TextStyle(fontSize: 14.5))),
+        Text('${n ?? 0}', style: const TextStyle(fontWeight: FontWeight.w700)),
+      ],
     ),
   );
 
-  Widget _item(BuildContext context, Section s) {
+  Widget _item(BuildContext context, Section s, int pending) {
     final on = s == section;
-    final waiting = s == Section.drivers ? (counts?['pending_drivers'] as int? ?? 0) : 0;
+    final waiting = s == Section.drivers ? pending : 0;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 1),
       child: ListTile(
+        dense: true,
+        minTileHeight: 46,
         selected: on,
-        selectedTileColor: C.taxi,
+        selectedTileColor: Colors.white,
         selectedColor: C.ink,
-        iconColor: Colors.white,
-        textColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        leading: Icon(s.icon),
+        iconColor: C.ink,
+        textColor: C.ink,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        leading: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: on ? C.taxi : null, borderRadius: BorderRadius.circular(8)),
+          child: Icon(s.icon, size: 20),
+        ),
         title: Text(s.label, style: TextStyle(fontSize: 15.5, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
         trailing: waiting == 0
             ? null
@@ -230,10 +350,10 @@ class _Nav extends StatelessWidget {
                 child: ExcludeSemantics(
                   child: CircleAvatar(
                     radius: 13,
-                    backgroundColor: on ? C.ink : C.taxi,
+                    backgroundColor: C.ink,
                     child: Text(
                       '$waiting',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? Colors.white : C.ink),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
                     ),
                   ),
                 ),
@@ -269,20 +389,23 @@ class ListAndDetail extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final side = box.maxWidth >= 820;
-      final left = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [Heading(title), ...tools],
+      final left = Material(
+        color: Colors.white,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [Heading(title), ...tools],
+              ),
             ),
-          ),
-          const Divider(),
-          Expanded(child: list),
-        ],
+            const Divider(),
+            Expanded(child: list),
+          ],
+        ),
       );
       if (!side) {
         if (detail == null) return left;

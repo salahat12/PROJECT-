@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mishwar/admin/prices.dart';
+import 'package:mishwar/admin/today.dart';
 import 'package:mishwar/api.dart';
 import 'package:mishwar/models.dart';
 import 'package:mishwar/screens/account.dart';
@@ -267,5 +268,38 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     expect(sent, {'base_fare': '5.00', 'price_per_km': '3', 'rounding_step': '0.10', 'commission_rate': '0.0750'});
     await t.pump(const Duration(seconds: 5));
+  });
+
+  test('a day of rides adds up by driver and by fare', () {
+    Ride ride(int id, String status, String fare, int? driver, {String? completed}) => Ride({
+      'ride_id': id,
+      'status': status,
+      'locked_fare': fare,
+      'distance_km': '2.0',
+      'pickup': {'lat': 31.9, 'lng': 35.2, 'address': 'أ'},
+      'dropoff': {'lat': 31.9, 'lng': 35.2, 'address': 'ب'},
+      'passenger': {'user_id': 9, 'full_name': 'سلمى'},
+      'driver': driver == null ? null : {'user_id': driver, 'full_name': 'سائق $driver'},
+      'requested_at': '2026-12-25T10:00:00Z',
+      'completed_at': completed,
+      'history': [
+        {'to_status': status, 'changed_at': '2026-12-25T10:07:00Z'},
+      ],
+    });
+    final now = DateTime.utc(2026, 12, 25, 11).toLocal();
+    final rides = [
+      ride(1, 'completed', '8.10', 5, completed: '2026-12-25T10:20:00Z'),
+      ride(2, 'completed', '10.2', 5, completed: '2026-12-25T10:30:00Z'),
+      ride(3, 'in_progress', '7.00', 6),
+      ride(4, 'cancelled', '6.00', null),
+    ];
+    expect(sumFares(rides.take(2)), '18.30 ₪');
+    expect(sumFares(const []), '0.00 ₪');
+    expect([for (final d in byDriver(rides)) (d.id, d.rides.length)], [(5, 2), (6, 1)]);
+    expect(Stage.of(rides[3].status), isNull);
+    expect(endOf(rides[0], now).toUtc().minute, 20);
+    expect(endOf(rides[2], now), now);
+    expect(endOf(rides[3], now).toUtc().minute, 7);
+    expect([1, 2, 3, 11].map(tripsWord), ['رحلة واحدة', 'رحلتان', '3 رحلات', '11 رحلة']);
   });
 }

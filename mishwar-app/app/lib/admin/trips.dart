@@ -38,20 +38,21 @@ Color _statusColor(RideStatus s) => switch (s) {
 
 /// UC-16: the list and the open ride refresh every 5 seconds (FR-88 allows 10).
 class TripsPage extends StatefulWidget {
-  const TripsPage({super.key, required this.api, required this.counts, required this.openUser});
+  const TripsPage({super.key, required this.api, required this.counts, required this.openUser, this.selected});
   final Api api;
   final Json? counts;
+  final int? selected;
   final void Function(int) openUser;
   @override
   State<TripsPage> createState() => _TripsPageState();
 }
 
 class _TripsPageState extends State<TripsPage> {
-  _Filter _filter = _Filter.active;
+  late _Filter _filter = widget.selected == null ? _Filter.active : _Filter.all;
   DateTime? _day;
   List<Ride>? _rides;
   String? _error;
-  int? _open;
+  late int? _open = widget.selected;
   int _request = 0;
   late final Timer _tick = Timer.periodic(const Duration(seconds: 5), (_) => _load());
 
