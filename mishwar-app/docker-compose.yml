@@ -22,6 +22,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://mishwar:mishwar@db:5432/mishwar
       JWT_SECRET: dev-only-secret-change-me-before-any-deployment
+      # The web build of the app in development: flutter run -d chrome --web-port 5000
+      CORS_ORIGINS: '["http://localhost:5000"]'
     ports:
       - "8000:8000"
     depends_on:

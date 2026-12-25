@@ -53,6 +53,12 @@ def ride_location(ride_id: int, user: User = Depends(current_user), db: Session 
     return service.last_location(db, user, ride_id)
 
 
+@rides_router.get("/{ride_id}/route", response_model=schemas.RouteOut)
+def ride_route(ride_id: int, user: User = Depends(current_user), db: Session = Depends(get_db),
+               router=Depends(get_router)):
+    return service.ride_route(db, router, user, ride_id)
+
+
 @rides_router.post("/{ride_id}/cancel", response_model=schemas.RideOut)
 def cancel_ride(ride_id: int, body: schemas.CancelRequest,
                 user: User = Depends(require_role(Role.passenger, Role.driver)),

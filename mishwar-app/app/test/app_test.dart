@@ -1,0 +1,213 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mishwar/api.dart';
+import 'package:mishwar/models.dart';
+import 'package:mishwar/screens/account.dart';
+import 'package:mishwar/session.dart';
+import 'package:mishwar/theme.dart';
+import 'package:mishwar/widgets.dart';
+
+class MemoryStore implements TokenStore {
+  String? value;
+  @override
+  Future<String?> read() async => value;
+  @override
+  Future<void> write(String? token) async => value = token;
+}
+
+http.Response reply(Object body, [int status = 200]) =>
+    http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
+
+Json error(String code, [Json? details]) => {
+  'error': {'code': code, 'message': 'English text', 'details': ?details},
+};
+
+Json rideJson(String status, {String? payment}) => {
+  'ride_id': 7,
+  'status': status,
+  'passenger': {'user_id': 1, 'full_name': 'سلمى', 'avg_rating': null},
+  'driver': {
+    'user_id': 2,
+    'full_name': 'خالد',
+    'avg_rating': '4.80',
+    'plate_number': '0-1201-56',
+    'make_model': 'Skoda',
+  },
+  'pickup': {'lat': 31.9038, 'lng': 35.2034, 'address': 'دوار المنارة'},
+  'dropoff': {'lat': 31.91, 'lng': 35.215, 'address': null},
+  'distance_km': '3.20',
+  'locked_fare': '12.50',
+  'requested_at': '2026-12-25T10:00:00Z',
+  'completed_at': '2026-12-25T10:20:00Z',
+  'payment': payment == null ? null : {'status': payment, 'flagged': false},
+};
+
+Widget host(Widget child) => MaterialApp(
+  theme: mishwarTheme(),
+  home: Directionality(textDirection: TextDirection.rtl, child: child),
+);
+
+void main() {
+  test('errors are shown in Arabic by code, never in the server\'s English', () {
+    expect(ApiError(422, 'OUTSIDE_SERVICE_AREA', 'x').text, contains('رام الله والبيرة'));
+    expect(ApiError(500, 'SOMETHING_NEW', 'x').text, isNot(contains('x')));
+    expect(ApiError(422, 'VALIDATION_ERROR', 'x', {'phone': 'bad'}).text, contains('رقم الهاتف'));
+    expect(
+      ApiError(403, 'ACCOUNT_RESTRICTED', 'x', {'status': 'blocked', 'reason': 'مخالفة'}).text,
+      contains('مخالفة'),
+    );
+  });
+
+  test('fare is displayed exactly as the server sent it', () {
+    expect(Ride(rideJson('completed')).fare, '12.50 ₪');
+  });
+
+  test('an unknown ride status does not crash the app', () {
+    expect(Ride(rideJson('teleporting')).status, RideStatus.unknown);
+  });
+
+  test('Arabic minutes', () {
+    expect(minutes('0.4'), 'دقيقة');
+    expect(minutes('1.2'), 'دقيقتين');
+    expect(minutes('9'), '9 دقائق');
+    expect(minutes('11'), '11 دقيقة');
+  });
+
+  test('login keeps the token; a refused token returns to the login screen', () async {
+    final store = MemoryStore();
+    var valid = true;
+    final api = Api(
+      base: 'http://test',
+      client: MockClient((r) async {
+        if (r.url.path == '/auth/login') return reply({'access_token': 'T', 'role': 'passenger', 'user_id': 1});
+        if (!valid) return reply(error('UNAUTHENTICATED'), 401);
+        expect(r.headers['Authorization'], 'Bearer T');
+        return reply({'user_id': 1, 'role': 'passenger', 'full_name': 'سلمى'});
+      }),
+    );
+    final s = Session(api, store, realtime: false);
+    await s.login('0591234567', 'secret123');
+    expect(s.isPassenger, isTrue);
+    expect(store.value, 'T');
+    valid = false;
+    await expectLater(s.refreshMe(), throwsA(isA<ApiError>()));
+    expect(s.me, isNull);
+    expect(store.value, isNull);
+    expect(s.notice, isNotNull);
+  });
+
+  test('starting without a connection keeps the user logged in', () async {
+    final store = MemoryStore()..value = 'T';
+    final s = Session(
+      Api(base: 'http://test', client: MockClient((_) async => throw http.ClientException('down'))),
+      store,
+      realtime: false,
+    );
+    await s.start();
+    expect(s.startError, isNotNull);
+    expect(store.value, 'T');
+  });
+
+  test('admins are sent to the web dashboard', () async {
+    final s = Session(
+      Api(base: 'http://test', client: MockClient((_) async => reply({'access_token': 'T', 'role': 'admin'}))),
+      MemoryStore(),
+      realtime: false,
+    );
+    await expectLater(s.login('0591234567', 'x'), throwsA(isA<ApiError>()));
+    expect(s.me, isNull);
+  });
+
+  testWidgets('login checks the phone before calling the server', (t) async {
+    var calls = 0;
+    final s = Session(
+      Api(
+        base: 'http://test',
+        client: MockClient((_) async {
+          calls++;
+          return reply(error('INVALID_CREDENTIALS'), 401);
+        }),
+      ),
+      MemoryStore(),
+      realtime: false,
+    );
+    t.view.physicalSize = const Size(1080, 2340);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(LoginScreen(session: s)));
+    await t.enterText(find.byType(TextFormField).first, '123');
+    await t.enterText(find.byType(TextFormField).last, 'secret123');
+    await t.tap(find.text('تسجيل الدخول'));
+    await t.pump();
+    expect(calls, 0);
+    expect(find.text('اكتب رقماً مثل 0591234567'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField).first, '059 123 4567');
+    await t.tap(find.text('تسجيل الدخول'));
+    await t.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('رقم الهاتف أو كلمة المرور غير صحيحة.'), findsOneWidget);
+  });
+
+  testWidgets('a button cannot send the same action twice', (t) async {
+    var runs = 0;
+    await t.pumpWidget(
+      host(
+        Scaffold(
+          body: ActionButton(
+            label: 'اطلب',
+            onPressed: () async {
+              runs++;
+              await Future<void>.delayed(const Duration(seconds: 1));
+            },
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('اطلب'));
+    await t.pump();
+    await t.tap(find.byType(ActionButton), warnIfMissed: false);
+    await t.pump(const Duration(seconds: 2));
+    expect(runs, 1);
+  });
+
+  testWidgets('rating needs a star, and sends stars and comment', (t) async {
+    Json? sent;
+    final s = Session(
+      Api(
+        base: 'http://test',
+        client: MockClient((r) async {
+          sent = jsonDecode(r.body) as Json;
+          return reply({}, 201);
+        }),
+      ),
+      MemoryStore(),
+      realtime: false,
+    )..me = {'role': 'passenger'};
+    t.view.physicalSize = const Size(1080, 2600);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      host(
+        RateScreen(
+          session: s,
+          ride: Ride(rideJson('completed', payment: 'paid')),
+        ),
+      ),
+    );
+    expect(find.textContaining('خالد'), findsOneWidget);
+    await t.tap(find.text('إرسال التقييم'));
+    await t.pump();
+    expect(sent, isNull);
+    await t.tap(find.byTooltip('4 من 5'));
+    await t.enterText(find.byType(TextField), 'ممتاز');
+    await t.pump();
+    await t.tap(find.text('إرسال التقييم'));
+    await t.pump();
+    expect(sent, {'stars': 4, 'comment': 'ممتاز'});
+    await t.pump(const Duration(seconds: 5));
+  });
+}

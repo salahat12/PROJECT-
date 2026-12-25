@@ -155,7 +155,7 @@ def _active_types(db: Session) -> list[VehicleType]:
 def quote(db: Session, router, data: schemas.QuoteRequest) -> schemas.QuoteResponse:
     """FR-32 to FR-35, FR-94: validate points, get road distance, price every active type."""
     routing.validate_points(data.pickup.tuple(), data.dropoff.tuple())
-    route = routing.road_route(router, data.pickup.tuple(), data.dropoff.tuple())
+    route = routing.road_route(router, data.pickup.tuple(), data.dropoff.tuple(), geometry=True)
     fs = current_fare_settings(db)
     dist = Decimal(str(round(route.distance_km, 2)))
     quotes = [schemas.VehicleQuote(vehicle_type_id=t.vehicle_type_id, name=t.name, seats=t.seats,
@@ -163,7 +163,8 @@ def quote(db: Session, router, data: schemas.QuoteRequest) -> schemas.QuoteRespo
                                                    fs.rounding_step))
               for t in _active_types(db)]
     return schemas.QuoteResponse(distance_km=dist, duration_min=Decimal(str(round(route.duration_min, 1))),
-                                 currency=fs.currency, fare_settings_id=fs.fare_settings_id, quotes=quotes)
+                                 currency=fs.currency, fare_settings_id=fs.fare_settings_id,
+                                 geometry=route.geometry, quotes=quotes)
 
 
 def _active_ride_of_passenger(db: Session, passenger_id: int) -> Ride | None:
@@ -227,16 +228,21 @@ def get_ride(db: Session, user: User, ride_id: int) -> Ride:
     return ride
 
 
+def _pickup_metres(db: Session, ride: Ride, driver_id: int | None = None) -> float | None:
+    """Compared inside the database: values sent back as parameters lose the geography type,
+    and PostGIS would then answer in degrees instead of metres."""
+    return db.scalar(select(func.ST_Distance(Driver.current_location, Ride.pickup_point))
+                     .where(Driver.driver_id == (driver_id or ride.driver_id), Ride.ride_id == ride.ride_id))
+
+
 def ride_out(db: Session, ride: Ride, viewer: User) -> schemas.RideOut:
     fs = db.get(FareSettings, ride.fare_settings_id)
     p = db.get(User, ride.passenger_id)
     driver_card = None
     if ride.driver_id:
-        du, d = db.get(User, ride.driver_id), db.get(Driver, ride.driver_id)
+        du = db.get(User, ride.driver_id)
         v = db.scalar(select(Vehicle).where(Vehicle.driver_id == ride.driver_id))
-        dist = None
-        if d.current_location is not None and ride.status in (S.accepted,):
-            dist = db.scalar(select(func.ST_Distance(d.current_location, ride.pickup_point)))
+        dist = _pickup_metres(db, ride) if ride.status == S.accepted else None
         driver_card = schemas.DriverCard(
             user_id=du.user_id, full_name=du.full_name, photo_url=du.photo_url, avg_rating=du.avg_rating,
             vehicle_type=db.get(VehicleType, v.vehicle_type_id).name, plate_number=v.plate_number,
@@ -369,6 +375,20 @@ def last_location(db: Session, user: User, ride_id: int) -> schemas.LocationOut:
     return schemas.LocationOut(lat=lat, lng=lng, recorded_at=d.location_updated_at)
 
 
+def ride_route(db: Session, router, user: User, ride_id: int) -> schemas.RouteOut:
+    """FR-68: the driver's road route for the current part of the ride, also used for the arrival time."""
+    ride = get_ride(db, user, ride_id)
+    if ride.status not in DRIVER_BUSY_STATES:
+        raise AppError(410, "TRACKING_ENDED", "Location is shared only during the ride.")
+    here = _latlng(db.get(Driver, ride.driver_id).current_location)
+    leg = "pickup" if ride.status == S.accepted else "dropoff"
+    start = _latlng(ride.pickup_point) if ride.status == S.driver_arrived else here
+    end = _latlng(ride.pickup_point if leg == "pickup" else ride.dropoff_point)
+    route = routing.road_route(router, start, end, geometry=True)
+    return schemas.RouteOut(leg=leg, distance_km=Decimal(str(round(route.distance_km, 2))),
+                            duration_min=Decimal(str(round(route.duration_min, 1))), geometry=route.geometry)
+
+
 def current_offer(db: Session, user: User, now: datetime | None = None) -> schemas.OfferOut | None:
     now = now or _now()
     d = _driver(db, user)
@@ -383,10 +403,8 @@ def current_offer(db: Session, user: User, now: datetime | None = None) -> schem
     db.commit()
     p = db.get(User, ride.passenger_id)
     fs = db.get(FareSettings, ride.fare_settings_id)
-    pick = None
-    if d.current_location is not None:
-        m = db.scalar(select(func.ST_Distance(d.current_location, ride.pickup_point)))
-        pick = Decimal(str(round(m / 1000, 2)))
+    m = _pickup_metres(db, ride, d.driver_id)
+    pick = Decimal(str(round(m / 1000, 2))) if m is not None else None
     pu, do = _latlng(ride.pickup_point), _latlng(ride.dropoff_point)
     return schemas.OfferOut(
         offer_id=offer.offer_id, ride_id=ride.ride_id, response=offer.response,

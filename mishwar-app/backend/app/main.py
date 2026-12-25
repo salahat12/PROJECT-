@@ -4,6 +4,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
@@ -54,6 +55,9 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Mishwar API", version="0.3.0", lifespan=lifespan,
                   description="Backend for the Mishwar passenger transport app (Build Steps 1 to 3).")
     install_error_handlers(app)
+    if get_settings().cors_origins:
+        app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins,
+                           allow_methods=["*"], allow_headers=["*"])
 
     api = APIRouter(prefix=API_PREFIX)
 

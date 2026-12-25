@@ -30,6 +30,7 @@ Role and ownership are checked on the server for every request (FR-14). Errors u
 | `GET /api/v1/driver/offer`, `POST /api/v1/offers/{id}/accept`, `/reject` | UC-06, UC-07; FR-47 to FR-57 |
 | `POST /api/v1/rides/{id}/arrived`, `/start`, `/complete` | UC-09; FR-58 to FR-62, FR-65 (state machine, Section 3.3.4) |
 | `GET /api/v1/rides/{id}/location` | FR-67, FR-70 (shared only while the ride is active) |
+| `GET /api/v1/rides/{id}/route` | FR-68 (road route to the pickup, then to the destination, with the time) |
 | `POST /api/v1/rides/{id}/payment/confirm`, `/payment/flag` | UC-11; FR-43 to FR-45 (cash, commission stored) |
 | `GET /api/v1/driver/today` | FR-74 |
 | `GET /api/v1/admin/rides`, `GET/POST /api/v1/admin/fare-settings` | FR-88, FR-41 (versioned settings) |

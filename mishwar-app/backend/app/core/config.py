@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     # Token lifetime. PLACEHOLDER value until the team agrees on session length.
     access_token_minutes: int = 60 * 24 * 7
 
+    # Browser origins allowed to call the API (web build of the app, admin dashboard), as a JSON list.
+    cors_origins: list[str] = []
+
     # Routing (FR-94). OSRM is the chosen provider (decision: OSM + OSRM). The public demo
     # server is fine for development only; production must point to the team's own OSRM.
     osrm_url: str = "https://router.project-osrm.org"

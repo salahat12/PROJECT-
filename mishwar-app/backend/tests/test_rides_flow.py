@@ -51,6 +51,7 @@ def test_matched_driver_details(client, admin_token):
     p, _, _, rid = _accepted_ride(client, admin_token)
     drv = client.get(f"{API}/rides/{rid}", headers=auth(p)).json()["driver"]
     assert drv["full_name"] == "Driver 1" and drv["plate_number"] == "0-1201-56"
+    assert Decimal(drv["distance_km"]) == Decimal("0.11")
     assert drv["vehicle_type"] == "Car 4" and drv["make_model"] == "Skoda Octavia"
 
 
@@ -159,6 +160,17 @@ def test_tracking_only_during_ride(client, admin_token, db):
     assert client.get(f"{API}/rides/{rid}", headers=auth(stranger)).status_code == 404
 
 
+def test_route_follows_the_part_of_the_ride(client, admin_token):
+    p, d, _, rid = _accepted_ride(client, admin_token)
+    url = f"{API}/rides/{rid}/route"
+    assert client.get(url, headers=auth(d)).json()["leg"] == "pickup"
+    client.post(f"{API}/rides/{rid}/arrived", headers=auth(d))
+    client.post(f"{API}/rides/{rid}/start", headers=auth(d))
+    assert client.get(url, headers=auth(p)).json()["leg"] == "dropoff"
+    client.post(f"{API}/rides/{rid}/complete", headers=auth(d))
+    assert client.get(url, headers=auth(d)).status_code == 410
+
+
 def test_offer_screen_fields(client, admin_token):
     p = register_passenger(client)
     d, _ = make_driver(client, admin_token, 1)
@@ -166,7 +178,7 @@ def test_offer_screen_fields(client, admin_token):
     o = current_offer(client, d)
     assert o["passenger_name"] == "Test Passenger" and o["payment_method"] == "cash"
     assert Decimal(o["locked_fare"]) == Decimal("3.40") and o["currency"] == "ILS"
-    assert Decimal(o["pickup_distance_km"]) < Decimal("0.2")
+    assert Decimal(o["pickup_distance_km"]) == Decimal("0.11")       # 0.001 degree of latitude
     assert o["expires_at"]
 
 

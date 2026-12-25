@@ -33,6 +33,7 @@ class QuoteResponse(BaseModel):
     duration_min: Decimal
     currency: str
     fare_settings_id: int
+    geometry: list[list[float]] | None = Field(default=None, description="Road route as [lng, lat] points.")
     quotes: list[VehicleQuote]
 
 
@@ -140,6 +141,14 @@ class LocationOut(BaseModel):
     lat: float
     lng: float
     recorded_at: datetime
+
+
+class RouteOut(BaseModel):
+    """FR-68: to the pickup before the trip, then to the destination."""
+    leg: str
+    distance_km: Decimal
+    duration_min: Decimal
+    geometry: list[list[float]] | None
 
 
 class FareSettingsIn(BaseModel):
