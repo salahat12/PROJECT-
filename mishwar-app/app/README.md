@@ -37,6 +37,7 @@ flutter run -d chrome --web-port 5000 -t lib/main_admin.dart --dart-define=API_U
 
 | Page | Use case / FRs |
 |---|---|
+| Today (first page): the day's rides as a board, a timeline and per driver; today or yesterday | UC-16; FR-88 |
 | Trips: live list and map, status history, offers, filters, day, unpaid rides | UC-16; FR-88 |
 | Driver applications: approve, or reject with a reason | UC-15; FR-86, FR-87 |
 | Accounts: search, warn, suspend until a day, block, reactivate | UC-17; FR-89 |
