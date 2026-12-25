@@ -8,6 +8,7 @@ import 'package:mishwar/admin/prices.dart';
 import 'package:mishwar/admin/today.dart';
 import 'package:mishwar/api.dart';
 import 'package:mishwar/models.dart';
+import 'package:mishwar/screens/driver_photos.dart';
 import 'package:mishwar/screens/account.dart';
 import 'package:mishwar/session.dart';
 import 'package:mishwar/theme.dart';
@@ -301,5 +302,64 @@ void main() {
     expect(endOf(rides[2], now), now);
     expect(endOf(rides[3], now).toUtc().minute, 7);
     expect([1, 2, 3, 11].map(tripsWord), ['رحلة واحدة', 'رحلتان', '3 رحلات', '11 رحلة']);
+  });
+
+  testWidgets('a driver sends a missing photo and sees that it arrived', (t) async {
+    Json me(List<String> have, List<String> missing) => {
+      'role': 'driver',
+      'driver': {
+        'verification_status': 'pending',
+        'photos': [
+          for (final k in have) {'kind': k, 'uploaded_at': '2026-12-25T10:00:00Z'},
+        ],
+        'missing_photos': missing,
+      },
+    };
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    );
+    http.Request? sent;
+    var answer = reply(error('PHOTO_TOO_SMALL'), 422);
+    final s = Session(
+      Api(
+        base: 'http://test',
+        client: MockClient((r) async {
+          sent = r;
+          return answer;
+        }),
+      ),
+      MemoryStore(),
+      realtime: false,
+    )..me = me(['personal'], ['license']);
+    await t.pumpWidget(
+      host(
+        Scaffold(
+          body: ListenableBuilder(
+            listenable: s,
+            builder: (_, _) => DriverPhotos(session: s, pick: (_) async => png),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('وصلت'), findsOneWidget);
+    expect(find.text('بطاقة الهوية'), findsNothing); // the server does not ask for it
+
+    Future<void> choose() async {
+      await t.tap(find.text('رخصة القيادة'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('اختيار من الصور'));
+      await t.pumpAndSettle();
+    }
+
+    await choose();
+    expect(find.textContaining('التقط صورة أوضح'), findsOneWidget);
+    expect(find.text('وصلت'), findsOneWidget);
+    answer = reply(me(['personal', 'license'], []));
+    await choose();
+    expect(sent!.method, 'PUT');
+    expect(sent!.url.path, '/me/driver/photos/license');
+    expect(sent!.bodyBytes, png);
+    expect(find.text('وصلت'), findsNWidgets(2));
+    await t.pump(const Duration(seconds: 5));
   });
 }

@@ -39,13 +39,13 @@ flutter run -d chrome --web-port 5000 -t lib/main_admin.dart --dart-define=API_U
 |---|---|
 | Today (first page): the day's rides as a board, a timeline and per driver; today or yesterday | UC-16; FR-88 |
 | Trips: live list and map, status history, offers, filters, day, unpaid rides | UC-16; FR-88 |
-| Driver applications: approve, or reject with a reason | UC-15; FR-86, FR-87 |
+| Driver applications: photos, ask for a clearer photo, approve, or reject with a reason | UC-15; FR-86, FR-87 |
 | Accounts: search, warn, suspend until a day, block, reactivate | UC-17; FR-89 |
 | Prices: new version with an example before confirming, and earlier versions | UC-18; FR-91 |
 | Action log, read-only | FR-90 |
 
 Run the app and the dashboard in different ports or browsers only if both are needed at once; add the second
-address to `CORS_ORIGINS`. Not built: ID and licence photos (the admin must check the originals), complaints and
+address to `CORS_ORIGINS`. Not built: complaints and
 reports (Build Step 2), and different permission levels for admins.
 
 ## Tests
@@ -63,4 +63,4 @@ Android or iOS phone yet.**
 - The driver must keep the app open: location in the background and push notifications (Firebase) are not built.
 - Release builds need HTTPS and a signing key.
 - "Call driver" (Figure 4.5) is left out: the backend does not share phone numbers, and the report marks it
-  [TO BE CONFIRMED]. Photo upload is also not built.
+  [TO BE CONFIRMED]. The driver's photo is not shown to passengers yet.

@@ -93,6 +93,11 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> sendDriverPhoto(String kind, Uint8List image) async {
+    me = await api.putBytes('/me/driver/photos/$kind', image) as Json;
+    notifyListeners();
+  }
+
   Future<void> refreshMe() async {
     await _loadMe();
     notifyListeners();

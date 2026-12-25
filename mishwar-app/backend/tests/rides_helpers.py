@@ -1,5 +1,5 @@
 """Shared helpers for ride tests. Points are in Ramallah / Al-Bireh (service area)."""
-from tests.conftest import PASSWORD, auth, driver_payload
+from tests.conftest import PASSWORD, auth, driver_payload, send_photos
 
 PICKUP = {"lat": 31.9038, "lng": 35.2034, "address": "Al-Manara Square"}
 DROPOFF = {"lat": 31.9100, "lng": 35.2150, "address": "Al-Bireh Municipality"}
@@ -23,6 +23,7 @@ def make_driver(client, admin_token, n: int, vehicle_type_id=1, lat=None, lng=No
     token = r.json()["access_token"]
     me = client.get(f"{API}/me", headers=auth(token)).json()
     uid = me["user_id"]
+    send_photos(client, token)
     r = client.post(f"{API}/admin/drivers/{uid}/approve", headers=auth(admin_token))
     assert r.status_code == 204, r.text
     if online:

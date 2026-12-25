@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.modules.identity.models import AccountActionType, Role, UserStatus, VerificationStatus
+from app.modules.identity.models import AccountActionType, PhotoKind, Role, UserStatus, VerificationStatus
 
 # ASSUMPTION: Palestinian mobile numbers (Jawwal 059, Ooredoo 056). A local number starting
 # with 0 is stored as +970. Numbers given with +972 keep that code.
@@ -63,9 +63,7 @@ class DriverRegister(_NewAccount):
     plate_number: str = Field(min_length=3, max_length=20)
     make_model: str = Field(min_length=2, max_length=80)
     color: str | None = Field(default=None, max_length=30)
-    # Photo upload (personal, licence) is not built yet: storage is not decided.
-    photo_url: str | None = None
-    license_photo_url: str | None = None
+    # Photos are sent after this, one by one: PUT /me/driver/photos/{kind}.
 
     @field_validator("license_expiry")
     @classmethod
@@ -104,12 +102,20 @@ class VehicleOut(BaseModel):
     color: str | None
 
 
+class PhotoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    kind: PhotoKind
+    uploaded_at: datetime
+
+
 class DriverOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     verification_status: VerificationStatus
     license_expiry: date
     rejection_reason: str | None
     vehicle: VehicleOut | None
+    photos: list[PhotoOut]
+    missing_photos: list[PhotoKind]
 
 
 class MeOut(BaseModel):
@@ -153,8 +159,8 @@ class PendingDriverOut(BaseModel):
     national_id: str
     license_number: str
     license_expiry: date
-    photo_url: str | None
-    license_photo_url: str | None
+    photos: list[PhotoOut]
+    missing_photos: list[PhotoKind]
     vehicle: VehicleOut | None
     created_at: datetime
 

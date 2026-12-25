@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 
 from app.modules.identity.models import AccountAction
-from tests.conftest import PASSWORD, auth, driver_payload
+from tests.conftest import PASSWORD, auth, driver_payload, send_photos
 
 API = "/api/v1"
 
@@ -46,6 +46,7 @@ def test_admin_approves_and_rejects_drivers(client, admin_token):
     pending = client.get(f"{API}/admin/drivers", headers=h).json()
     assert {d["user_id"] for d in pending} == {a["user_id"], b["user_id"]}
 
+    send_photos(client, a["access_token"])
     assert client.post(f"{API}/admin/drivers/{a['user_id']}/approve", headers=h).status_code == 204
     assert client.post(f"{API}/admin/drivers/{b['user_id']}/reject", headers=h,
                        json={"reason": "Licence photo unclear"}).status_code == 204

@@ -13,6 +13,7 @@ dependencies = [
     "geoalchemy2==0.21.0",
     "argon2-cffi==25.1.0",
     "pyjwt==2.15.1",
+    "pillow==13.0.0",
 ]
 
 [project.optional-dependencies]

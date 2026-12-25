@@ -25,7 +25,7 @@ from app.modules.identity.service import create_admin  # noqa: E402
 
 _TABLES = ["ratings", "notifications", "device_tokens", "payments", "ride_locations",
            "ride_offers", "ride_status_history", "rides",
-           "revoked_tokens", "account_actions", "vehicles", "drivers", "users"]
+           "revoked_tokens", "account_actions", "driver_photos", "vehicles", "drivers", "users"]
 
 
 def _create_database_if_missing() -> None:
@@ -117,6 +117,21 @@ def driver_payload(**over):
             "make_model": "Skoda Octavia", "color": "White"}
     data.update(over)
     return data
+
+
+def photo(size=(900, 600), fmt="JPEG", **save) -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+    out = BytesIO()
+    Image.new("RGB", size, (200, 180, 40)).save(out, fmt, **save)
+    return out.getvalue()
+
+
+def send_photos(client, token, kinds=("personal", "national_id", "license")) -> None:
+    for kind in kinds:
+        r = client.put(f"/api/v1/me/driver/photos/{kind}", headers=auth(token), content=photo())
+        assert r.status_code == 200, r.text
 
 
 @pytest.fixture

@@ -11,6 +11,7 @@ import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'account.dart';
+import 'driver_photos.dart';
 
 /// Prototype screen 8 and the driver's side of the trip (UC-07, UC-09, UC-11, UC-14).
 class DriverHome extends StatefulWidget {
@@ -52,6 +53,9 @@ class _DriverHomeState extends State<DriverHome> with WidgetsBindingObserver {
       final type = (m['data'] as Json?)?['type'];
       if (type == 'application_approved' || type == 'application_rejected') {
         widget.session.refreshMe().catchError((_) {});
+      }
+      if (type == 'account_warning' && _status == 'pending' && mounted) {
+        toast(context, '${(m['data'] as Json)['body']}'); // for example, a clearer photo is needed
       }
     });
     _poll = Timer.periodic(const Duration(seconds: 3), (t) {
@@ -274,32 +278,54 @@ class _DriverHomeState extends State<DriverHome> with WidgetsBindingObserver {
 
   Widget _waiting() {
     final rejected = _status == 'rejected';
-    final reason = (widget.session.me?['driver'] as Json?)?['rejection_reason'];
+    final driver = widget.session.me?['driver'] as Json?;
+    final missing = !rejected && (driver?['missing_photos'] as List? ?? const []).isNotEmpty;
+    final (icon, title, text) = rejected
+        ? (Icons.assignment_late_outlined, 'لم يُقبل طلبك', 'السبب: ${driver?['rejection_reason'] ?? 'غير مذكور'}')
+        : missing
+        ? (Icons.add_a_photo_outlined, 'أضف صورك لإكمال الطلب', 'لا يوافق المشرف على الطلب قبل وصول كل الصور.')
+        : (
+            Icons.hourglass_top_rounded,
+            'طلبك قيد المراجعة',
+            'يراجع المشرف بياناتك وسيارتك. يصلك إشعار هنا عند صدور القرار.',
+          );
     return Scaffold(
       drawer: AccountMenu(session: widget.session),
       appBar: AppBar(title: const Text('طلب الانضمام')),
-      body: Padding(
-        padding: const EdgeInsets.all(26),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: [
-            Icon(rejected ? Icons.assignment_late_outlined : Icons.hourglass_top_rounded, size: 68, color: C.olive),
-            Text(
-              rejected ? 'لم يُقبل طلبك' : 'طلبك قيد المراجعة',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
+      body: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight - 44),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                Icon(icon, size: 60, color: C.olive),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: C.muted, fontSize: 16, height: 1.6),
+                ),
+                if (!rejected) ...[
+                  DriverPhotos(session: widget.session),
+                  const Text(
+                    'يرى صورك مشرف مشوار فقط، ولا تظهر للركاب.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: C.muted, fontSize: 14.5),
+                  ),
+                  if (!missing)
+                    ActionButton(label: 'تحديث الحالة', kind: Kind.outline, onPressed: widget.session.refreshMe),
+                ],
+              ],
             ),
-            Text(
-              rejected
-                  ? 'السبب: ${reason ?? 'غير مذكور'}'
-                  : 'يراجع المشرف بياناتك وسيارتك. يصلك إشعار هنا عند صدور القرار.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: C.muted, fontSize: 16, height: 1.6),
-            ),
-            if (!rejected) ActionButton(label: 'تحديث الحالة', kind: Kind.outline, onPressed: widget.session.refreshMe),
-          ],
+          ),
         ),
       ),
     );

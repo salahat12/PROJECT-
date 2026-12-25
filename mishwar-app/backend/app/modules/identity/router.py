@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi import status as http
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.db.session import get_db
-from app.modules.identity import schemas, service
+from app.modules.identity import photos, schemas, service
 from app.modules.identity.deps import AuthContext, current_user, get_auth, require_role
-from app.modules.identity.models import Role, User, VerificationStatus
+from app.modules.identity.models import PhotoKind, Role, User, VerificationStatus
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 me_router = APIRouter(prefix="/me", tags=["profile"])
@@ -65,11 +66,29 @@ def change_password(body: schemas.PasswordChange, user: User = Depends(current_u
     service.change_password(db, user, body)
 
 
+@me_router.put("/driver/photos/{kind}", response_model=schemas.MeOut)
+async def upload_photo(kind: PhotoKind, request: Request, user: User = Depends(require_role(Role.driver)),
+                       db: Session = Depends(get_db)):
+    """FR-02: the body is the image itself. Sending it again replaces it, until an admin decides."""
+    data = await photos.read_upload(request)
+    await run_in_threadpool(photos.save, db, user.user_id, kind, data)
+    return await run_in_threadpool(_me, user)
+
+
 @admin_router.get("/drivers", response_model=list[schemas.PendingDriverOut])
 def list_drivers(status: VerificationStatus = VerificationStatus.pending, _: User = Depends(admin_only),
                  db: Session = Depends(get_db)):
     """FR-86, UC-15: applications with this status, oldest first."""
     return service.driver_applications(db, status)
+
+
+@admin_router.get("/drivers/{driver_id}/photos/{kind}", response_class=Response,
+                  responses={200: {"content": {"image/jpeg": {}}}})
+def driver_photo(driver_id: int, kind: PhotoKind, _: User = Depends(admin_only),
+                 db: Session = Depends(get_db)):
+    """UC-15 step 2. Administrators only, and never kept in a browser or proxy cache."""
+    return Response(photos.image(db, driver_id, kind), media_type="image/jpeg",
+                    headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @admin_router.post("/drivers/{driver_id}/approve", status_code=http.HTTP_204_NO_CONTENT)

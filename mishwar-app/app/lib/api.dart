@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -50,7 +51,11 @@ class ApiError implements Exception {
     'INVALID_CREDENTIALS': 'رقم الهاتف أو كلمة المرور غير صحيحة.',
     'NOT_ADMIN': 'هذا الحساب ليس حساب مشرف.',
     'USER_ON_RIDE': 'المستخدم في رحلة الآن. نفّذ الإجراء بعد انتهائها.',
-    'ALREADY_DECIDED': 'اتخذ مشرف آخر قراراً في هذا الطلب.',
+    'ALREADY_DECIDED': 'صدر قرار في هذا الطلب من قبل.',
+    'PHOTOS_MISSING': 'لم يرسل السائق كل الصور المطلوبة بعد.',
+    'PHOTO_INVALID': 'هذا الملف ليس صورة واضحة الصيغة. التقط صورة جديدة.',
+    'PHOTO_TOO_SMALL': 'الصورة صغيرة ولا تُقرأ. التقط صورة أوضح.',
+    'PHOTO_TOO_LARGE': 'الصورة كبيرة جداً. التقط صورة جديدة.',
     'NOT_RESTRICTED': 'الحساب غير موقوف.',
     'ADMIN_ON_PHONE': 'حساب المشرف يُستخدم من لوحة التحكم على الويب، وليس من التطبيق.',
     'UNAUTHENTICATED': 'انتهت الجلسة. سجّل الدخول من جديد.',
@@ -98,22 +103,31 @@ class Api {
   Future<dynamic> post(String path, [Object? body]) => _send('POST', path, body);
   Future<dynamic> patch(String path, Object body) => _send('PATCH', path, body);
 
-  Future<dynamic> _send(String method, String path, [Object? body]) async {
-    final request = http.Request(method, Uri.parse('$base$path'))..headers['Accept'] = 'application/json';
+  Future<dynamic> putBytes(String path, Uint8List body) => _send('PUT', path, body);
+  Future<Uint8List> getBytes(String path) async => await _send('GET', path, null, true) as Uint8List;
+
+  Future<dynamic> _send(String method, String path, [Object? body, bool raw = false]) async {
+    final request = http.Request(method, Uri.parse('$base$path'))..headers['Accept'] = raw ? '*/*' : 'application/json';
     final sentToken = token;
     if (sentToken != null) request.headers['Authorization'] = 'Bearer $sentToken';
-    if (body != null) {
+    if (body is Uint8List) {
+      request.headers['Content-Type'] = 'application/octet-stream';
+      request.bodyBytes = body;
+    } else if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
     final http.Response response;
     try {
-      response = await http.Response.fromStream(await _client.send(request).timeout(const Duration(seconds: 20)));
+      response = await http.Response.fromStream(
+        await _client.send(request).timeout(Duration(seconds: body is Uint8List ? 90 : 20)),
+      );
     } on TimeoutException {
       throw ApiError(0, 'OFFLINE', 'timeout');
     } on http.ClientException catch (e) {
       throw ApiError(0, 'OFFLINE', e.message);
     }
+    if (raw && response.statusCode < 400) return response.bodyBytes;
     dynamic data;
     try {
       data = response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));

@@ -78,7 +78,7 @@ locked by database triggers after completion (FR-39, FR-105).
 
 **Not built yet:** sending push notifications to a closed app (needs the team's Firebase project and key),
 vehicle factors inside the versioned fare settings (part of FR-41), hiding comments (FR-80), trip sharing,
-photo upload, and the Dijkstra/A* experiment (FR-96 to FR-98).
+showing the driver's personal photo to the passenger (FR-52), and the Dijkstra/A* experiment (FR-96 to FR-98).
 
 ## Admin dashboard endpoints
 
@@ -86,6 +86,22 @@ photo upload, and the Dijkstra/A* experiment (FR-96 to FR-98).
 `/users?q=`, `/users/{id}`, `/fare-settings/history` and `/audit` (FR-86, FR-88 to FR-91). The dashboard itself is
 in `../app` (`lib/main_admin.dart`). An account on an active ride cannot be suspended or blocked until the ride ends;
 the "apply after the ride" option of UC-17 1a is not built.
+
+## Driver photos (FR-02, UC-02, UC-15)
+
+`PUT /api/v1/me/driver/photos/{personal|national_id|license}` takes the image itself as the body (JPEG, PNG or
+WebP, up to 8 MB). A driver may replace a photo until an admin decides. An application cannot be approved while a
+required photo is missing (`PHOTOS_MISSING`).
+
+- **Who can see them:** administrators only, through `GET /api/v1/admin/drivers/{id}/photos/{kind}`. There are no
+  public links, and responses are not cached.
+- **Storage:** table `driver_photos` in the database, so database backups contain them too: protect the backups.
+  Each image is decoded and saved again, which removes GPS and other hidden data. They are not encrypted separately.
+- **Differences from the report:** Appendix 3-A sends the photos inside the registration request; here they follow
+  it one by one, so a failed upload does not lose the application. FR-02 asks for the personal and licence photos;
+  the ID card photo is an addition. To stop asking for it, set `DRIVER_PHOTOS=["personal","license"]`.
+  The table is not in the ERD, and `drivers.license_photo_url` was removed.
+- **To be decided:** how long the photos are kept after approval or rejection. Nothing is deleted automatically.
 
 ## Run locally with Docker
 

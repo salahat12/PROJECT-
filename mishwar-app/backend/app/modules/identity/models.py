@@ -15,6 +15,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -22,6 +23,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.config import get_settings
 from app.db.base import Base
 
 
@@ -41,6 +43,12 @@ class VerificationStatus(enum.StrEnum):
     pending = "pending"
     approved = "approved"
     rejected = "rejected"
+
+
+class PhotoKind(enum.StrEnum):
+    personal = "personal"
+    national_id = "national_id"
+    license = "license"
 
 
 class AccountActionType(enum.StrEnum):
@@ -79,7 +87,6 @@ class Driver(Base):
     driver_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), primary_key=True)
     national_id: Mapped[str] = mapped_column(String(20), unique=True)
     license_number: Mapped[str] = mapped_column(String(30))
-    license_photo_url: Mapped[str | None] = mapped_column(String(500))
     license_expiry: Mapped[date] = mapped_column(Date)
     verification_status: Mapped[VerificationStatus] = mapped_column(
         _enum(VerificationStatus, "verification_status"), default=VerificationStatus.pending)
@@ -98,6 +105,23 @@ class Driver(Base):
 
     user: Mapped[User] = relationship(back_populates="driver", foreign_keys=[driver_id])
     vehicle: Mapped["Vehicle | None"] = relationship(back_populates="driver", uselist=False)
+    photos: Mapped[list["DriverPhoto"]] = relationship(order_by="DriverPhoto.kind", viewonly=True)
+
+    @property
+    def missing_photos(self) -> list[PhotoKind]:
+        sent = {p.kind for p in self.photos}
+        return [k for k in PhotoKind if k in get_settings().driver_photos and k not in sent]
+
+
+class DriverPhoto(Base):
+    """Addition to the ERD: photos of the application (FR-02). See photos.py for who may read them."""
+    __tablename__ = "driver_photos"
+
+    driver_id: Mapped[int] = mapped_column(ForeignKey("drivers.driver_id"), primary_key=True)
+    kind: Mapped[PhotoKind] = mapped_column(_enum(PhotoKind, "driver_photo_kind"), primary_key=True)
+    # Deferred, so lists of drivers never load the images.
+    image: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class VehicleType(Base):

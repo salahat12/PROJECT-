@@ -4,6 +4,10 @@
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>يستخدم مشوار موقعك لتحديد نقطة الانطلاق ولعرض مكان السائق أثناء الرحلة.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>يستخدم مشوار الكاميرا لالتقاط صورك ورخصتك عند التقديم كسائق.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>يفتح مشوار صورك حتى تختار صورة رخصتك عند التقديم كسائق.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

@@ -6,7 +6,9 @@ import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../screens/driver_photos.dart' show photoKinds;
 import 'dashboard.dart';
+import 'photos.dart';
 
 String when(dynamic v) {
   final t = DateTime.parse('$v').toLocal();
@@ -47,6 +49,15 @@ class _DriversPageState extends State<DriversPage> {
       _error = e.text;
     }
     if (mounted) setState(() {});
+  }
+
+  /// Sent as a warning, so it reaches the driver and stays in the action log (FR-90).
+  Future<void> _askAgain(int id, String kind) async {
+    await widget.api.post('/admin/users/$id/actions', {
+      'action': 'warning',
+      'reason': 'نحتاج صورة أوضح: ${photoKinds[kind]!.$1}. غيّرها من شاشة طلب الانضمام.',
+    });
+    if (mounted) toast(context, 'وصل السائق إشعار بطلب صورة أوضح.');
   }
 
   Future<void> _decide(int id, {String? reason}) async {
@@ -110,7 +121,11 @@ class _DriversPageState extends State<DriversPage> {
                 selectedColor: C.ink,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                 title: Text('${rows[i]['full_name']}'),
-                subtitle: Text('${rows[i]['vehicle']?['make_model'] ?? ''}\nقُدّم ${when(rows[i]['created_at'])}'),
+                subtitle: Text(
+                  '${rows[i]['vehicle']?['make_model'] ?? ''}'
+                  '${_status == 'pending' && (rows[i]['missing_photos'] as List).isNotEmpty ? '، صور ناقصة' : ''}'
+                  '\nقُدّم ${when(rows[i]['created_at'])}',
+                ),
                 onTap: () => setState(() => _open = rows[i]['user_id'] as int),
               ),
             ),
@@ -121,6 +136,7 @@ class _DriversPageState extends State<DriversPage> {
   Widget _detail(Json r) {
     final v = r['vehicle'] as Json?;
     final id = r['user_id'] as int;
+    final missing = (r['missing_photos'] as List).isNotEmpty;
     return SingleChildScrollView(
       key: ValueKey(id),
       padding: const EdgeInsets.all(22),
@@ -138,6 +154,12 @@ class _DriversPageState extends State<DriversPage> {
               Fact('انتهاء الرخصة', day(DateTime.parse('${r['license_expiry']}'))),
             ],
           ),
+          PhotosPanel(
+            api: widget.api,
+            driverId: id,
+            data: r,
+            askAgain: _status == 'pending' ? (kind) => _askAgain(id, kind) : null,
+          ),
           if (v != null)
             Panel(
               title: 'السيارة',
@@ -149,19 +171,20 @@ class _DriversPageState extends State<DriversPage> {
               ],
             ),
           if (_status == 'pending') ...[
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: const Color(0xFFFFF6D6), borderRadius: BorderRadius.circular(14)),
-              child: const Text(
-                'التطبيق لا يرفع صور الهوية والرخصة بعد. اطلع على الأصل بنفسك قبل الموافقة.',
-                style: TextStyle(height: 1.6),
+            if (missing)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: const Color(0xFFFFF6D6), borderRadius: BorderRadius.circular(14)),
+                child: const Text(
+                  'الموافقة تتاح بعد وصول كل الصور. يضيفها السائق من التطبيق.',
+                  style: TextStyle(height: 1.6),
+                ),
               ),
-            ),
             Row(
               spacing: 12,
               children: [
                 Expanded(
-                  child: ActionButton(label: 'الموافقة على السائق', onPressed: () => _decide(id)),
+                  child: ActionButton(label: 'الموافقة على السائق', onPressed: missing ? null : () => _decide(id)),
                 ),
                 Expanded(
                   child: SizedBox(
@@ -395,6 +418,7 @@ class UserDetail extends StatelessWidget {
                 if (vehicle != null) Fact('السيارة', '${vehicle['make_model']}، لوحة ${ltr(vehicle['plate_number'])}'),
               ],
             ),
+          if (driver != null) PhotosPanel(api: api, driverId: id, data: driver),
           Panel(
             title: 'إجراء على الحساب',
             children: [

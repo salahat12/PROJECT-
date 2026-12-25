@@ -320,7 +320,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             children: [
               if (widget.driver)
                 const Text(
-                  'بعد إرسال الطلب يراجعه المشرف. لا يمكنك استقبال الرحلات قبل الموافقة.',
+                  'بعد هذه البيانات تضيف صورك ورخصتك، ثم يراجع المشرف الطلب. لا يمكنك استقبال الرحلات قبل الموافقة.',
                   style: TextStyle(color: C.muted, fontSize: 15, height: 1.6),
                 ),
               _field('name', 'الاسم الكامل', check: (v) => (v ?? '').trim().length < 2 ? 'اكتب اسمك الكامل' : null),

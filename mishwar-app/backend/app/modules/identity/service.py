@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import AppError
 from app.core.security import create_access_token, hash_password, verify_password
@@ -59,14 +59,13 @@ def register_driver(db: Session, data: schemas.DriverRegister) -> User:
     if db.scalar(select(Vehicle.vehicle_id).where(Vehicle.plate_number == data.plate_number)):
         raise AppError(409, "PLATE_TAKEN", "This plate number is already registered.")
 
-    user = User(full_name=data.full_name, phone=data.phone, photo_url=data.photo_url,
+    user = User(full_name=data.full_name, phone=data.phone,
                 password_hash=hash_password(data.password), role=Role.driver,
                 status=UserStatus.active, rating_count=0)
     db.add(user)
     db.flush()
     db.add(Driver(driver_id=user.user_id, national_id=data.national_id,
-                  license_number=data.license_number, license_photo_url=data.license_photo_url,
-                  license_expiry=data.license_expiry,
+                  license_number=data.license_number, license_expiry=data.license_expiry,
                   verification_status=VerificationStatus.pending, is_online=False))
     db.add(Vehicle(driver_id=user.user_id, vehicle_type_id=vtype.vehicle_type_id,
                    plate_number=data.plate_number, make_model=data.make_model, color=data.color))
@@ -152,11 +151,12 @@ def driver_applications(db: Session, status: VerificationStatus) -> list[schemas
     rows = db.execute(
         select(User, Driver).join(Driver, Driver.driver_id == User.user_id)
         .where(Driver.verification_status == status)
+        .options(selectinload(Driver.photos))
         .order_by(User.created_at)).all()
     return [schemas.PendingDriverOut(
         user_id=u.user_id, full_name=u.full_name, phone=u.phone, national_id=d.national_id,
-        license_number=d.license_number, license_expiry=d.license_expiry, photo_url=u.photo_url,
-        license_photo_url=d.license_photo_url,
+        license_number=d.license_number, license_expiry=d.license_expiry,
+        photos=d.photos, missing_photos=d.missing_photos,
         vehicle=schemas.VehicleOut.model_validate(d.vehicle) if d.vehicle else None,
         created_at=u.created_at) for u, d in rows]
 
@@ -173,6 +173,9 @@ def _pending_driver(db: Session, driver_id: int) -> Driver:
 
 def approve_driver(db: Session, admin: User, driver_id: int) -> Driver:
     driver = _pending_driver(db, driver_id)
+    if driver.missing_photos:
+        raise AppError(409, "PHOTOS_MISSING", "The driver has not sent all the required photos.",
+                       {"missing": driver.missing_photos})
     driver.verification_status = VerificationStatus.approved
     driver.verified_by, driver.verified_at = admin.user_id, datetime.now(UTC)
     notify(db, driver_id, "application_approved")
