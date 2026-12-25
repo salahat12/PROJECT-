@@ -1,0 +1,33 @@
+# Local development stack: PostgreSQL with PostGIS, and the backend API.
+# Start:  docker compose up --build      API docs: http://localhost:8000/docs
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: mishwar
+      POSTGRES_PASSWORD: mishwar
+      POSTGRES_DB: mishwar
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mishwar -d mishwar"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://mishwar:mishwar@db:5432/mishwar
+      JWT_SECRET: dev-only-secret-change-me-before-any-deployment
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  db-data:

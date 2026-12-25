@@ -1,0 +1,35 @@
+[project]
+name = "mishwar-backend"
+version = "0.1.0"
+description = "Mishwar backend: FastAPI modular monolith (Build Step 1)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.168.0",
+    "uvicorn[standard]==0.56.0",
+    "sqlalchemy==2.1.10",
+    "alembic==1.20.1",
+    "psycopg[binary]==3.3.10",
+    "pydantic-settings==2.16.4",
+    "geoalchemy2==0.21.0",
+    "argon2-cffi==25.1.0",
+    "pyjwt==2.15.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "httpx==0.29.0", "ruff==0.17.7"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# FastAPI uses Depends(...) in parameter defaults by design.
+ignore = ["B008"]
