@@ -42,16 +42,42 @@ after N offers the ride ends as No Driver Found. Every offer is stored for the f
 **Database rules.** One active ride per passenger and per driver, and one open offer per ride, are
 enforced by partial unique indexes, so even two requests at the same moment cannot break them.
 
-**Placeholder values (must be agreed before the pilot).** R = 3 km, T = 20 s, N = 5, W = 5 min,
-the service-area box for Ramallah and Al-Bireh, and the first fare-settings version (the sample values of
-Appendix 3-B: base 1.00, 0.30 per km, step 0.10, commission 10 %). An admin replaces the prices with
-`POST /api/v1/admin/fare-settings`. All other values are environment settings in `app/core/config.py`.
+**Placeholder values (must be agreed before the pilot).** R = 3 km, T = 20 s, N = 5, W = 5 min and the
+24 h rating window come from Chapter 3. The service-area box and the first fare-settings version do not
+all have a source: base 1.00 and 0.30 per km are the sample values of Appendix 3-B, while the 0.10
+rounding step and the **10 % commission were chosen by the developer only so the system runs**.
+An admin replaces prices with `POST /api/v1/admin/fare-settings`; the rest are environment settings
+in `app/core/config.py`.
 
 **Routing.** `OSRM_URL` points to an OSRM server (decision: OSM + OSRM). The public demo server is
 for development only; the pilot needs the team's own OSRM with the Palestine extract.
 
-**Not built yet:** WebSocket events and push notifications (FR-62, FR-81; the apps poll for now),
-ratings, trip sharing, photo upload, and the Dijkstra/A* experiment (FR-96 to FR-98).
+Automated tests use recorded OSRM answers; one live quote against the public demo server was also checked (25 Dec 2026).
+
+## What is built (Build Step 3: real-time events, notifications, ratings)
+
+| Endpoint | Use case / FRs |
+|---|---|
+| `WS /api/v1/ws` | FR-62; events of Appendix 3-A |
+| `GET /api/v1/notifications`, `PATCH .../{id}`, `POST .../read-all` | FR-81 to FR-83 (Arabic texts) |
+| `POST /api/v1/me/device-tokens`, `POST .../remove` | FR-81 (stores the phone's FCM token) |
+| `POST /api/v1/rides/{id}/ratings`, `GET /api/v1/me/ratings` | UC-12; FR-76 to FR-79 |
+
+**WebSocket.** The first message is `{"type": "auth", "token": "..."}`; the server answers `ready`, then sends
+`{"channel", "event", "data"}`: `offer.new`, `offer.withdrawn`, `ride.status`, `driver.location`,
+`payment.status`, `notification.new`. A driver may send `{"type": "driver.location", "lat", "lng", "recordedAt"}`.
+Difference from Appendix 3-A: apps do not subscribe to channels. The server chooses the recipients of each
+event, so a driver who left a ride cannot keep following it (FR-70). The token is checked again every 30 s.
+After a reconnect the app must read the ride again, because missed events are not repeated.
+
+**Run one API process only.** Events are kept in memory; several processes need a broker such as Redis.
+
+**Other rules.** A driver has at most one open offer at a time. Fare, commission and payment amount are
+locked by database triggers after completion (FR-39, FR-105).
+
+**Not built yet:** sending push notifications to a closed app (needs the team's Firebase project and key),
+vehicle factors inside the versioned fare settings (part of FR-41), hiding comments (FR-80), trip sharing,
+photo upload, and the Dijkstra/A* experiment (FR-96 to FR-98).
 
 ## Run locally with Docker
 

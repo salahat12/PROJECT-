@@ -8,6 +8,8 @@ from fastapi import APIRouter, FastAPI
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
 from app.modules.identity.router import admin_router, auth_router, me_router
+from app.modules.notifications.router import router as notifications_router
+from app.modules.ratings.router import router as ratings_router
 from app.modules.rides.router import (
     admin_rides_router,
     driver_router,
@@ -49,8 +51,8 @@ async def lifespan(_: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Mishwar API", version="0.2.0", lifespan=lifespan,
-                  description="Backend for the Mishwar passenger transport app (Build Steps 1 and 2).")
+    app = FastAPI(title="Mishwar API", version="0.3.0", lifespan=lifespan,
+                  description="Backend for the Mishwar passenger transport app (Build Steps 1 to 3).")
     install_error_handlers(app)
 
     api = APIRouter(prefix=API_PREFIX)
@@ -60,7 +62,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     for r in (auth_router, me_router, admin_router, fares_router, rides_router, driver_router,
-              offers_router, admin_rides_router):
+              offers_router, admin_rides_router, notifications_router, ratings_router):
         api.include_router(r)
     app.include_router(api)
     return app

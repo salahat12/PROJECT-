@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.modules.identity.models import Driver, Role, User, Vehicle, VehicleType, VerificationStatus
+from app.modules.notifications.realtime import emit
+from app.modules.notifications.service import notify
 from app.modules.rides import fares, matching, routing, schemas
 from app.modules.rides.models import (
     CLOSED_STATES,
@@ -81,6 +83,26 @@ def transition(db: Session, ride: Ride, to: RideStatus, actor_id: int | None, no
     db.flush()
     db.add(RideStatusChange(ride_id=ride.ride_id, from_status=frm, to_status=to, changed_by=actor_id,
                             changed_at=now))
+    _announce(db, ride, frm, to, actor_id, now)
+
+
+def _announce(db: Session, ride: Ride, frm: RideStatus | None, to: RideStatus, actor_id: int | None,
+              now: datetime) -> None:
+    """FR-62 and FR-81: tell both apps the new state, and notify the right person."""
+    emit(db, [ride.passenger_id, ride.driver_id], f"ride:{ride.ride_id}", "ride.status",
+         {"ride_id": ride.ride_id, "status": to, "changed_at": now})
+    kinds = {S.accepted: "ride_accepted", S.driver_arrived: "driver_arrived", S.in_progress: "trip_started",
+             S.no_driver_found: "no_driver_found"}
+    if to in kinds:
+        notify(db, ride.passenger_id, kinds[to], ride.ride_id)
+    elif to == S.completed:
+        notify(db, ride.passenger_id, "trip_completed", ride.ride_id)
+        notify(db, ride.driver_id, "trip_completed", ride.ride_id)
+    elif to == S.searching and frm == S.accepted:
+        notify(db, ride.passenger_id, "driver_cancelled", ride.ride_id)
+    elif to == S.cancelled:
+        other = ride.driver_id if actor_id == ride.passenger_id else ride.passenger_id
+        notify(db, other, "ride_cancelled", ride.ride_id)
 
 
 def _withdraw_open_offer(db: Session, ride: Ride, now: datetime) -> None:
@@ -88,6 +110,7 @@ def _withdraw_open_offer(db: Session, ride: Ride, now: datetime) -> None:
                                               RideOffer.response == OfferResponse.pending))
     if offer:
         offer.response, offer.responded_at = OfferResponse.withdrawn, now
+        matching.announce_offer_closed(db, offer)
 
 
 def _lock_ride(db: Session, ride_id: int) -> Ride:
@@ -321,13 +344,16 @@ def update_location(db: Session, user: User, data: schemas.LocationUpdate,
     """FR-66, FR-69: store the position; during a ride also keep it on the ride's route."""
     now = now or _now()
     d = _driver(db, user)
-    at = data.recorded_at or now
+    at = min(data.recorded_at or now, now)  # a phone clock that runs ahead must not block later points
     if d.location_updated_at is None or at >= d.location_updated_at:
         d.current_location, d.location_updated_at = _point_wkt(data.lat, data.lng), at
     ride = _active_ride_of_driver(db, d.driver_id)
     if ride:
         db.add(RideLocation(ride_id=ride.ride_id, driver_id=d.driver_id,
                             point=_point_wkt(data.lat, data.lng), recorded_at=at))
+        if d.location_updated_at == at:  # buffered old points are stored but not shown as live
+            emit(db, [ride.passenger_id], f"ride:{ride.ride_id}", "driver.location",
+                 {"ride_id": ride.ride_id, "lat": data.lat, "lng": data.lng, "recorded_at": at})
     db.commit()
 
 
@@ -428,10 +454,12 @@ def driver_step(db: Session, user: User, ride_id: int, to: RideStatus, now: date
     """FR-60: Arrived, Start trip, Complete trip by the assigned driver only."""
     now = now or _now()
     ride = _assigned(db, user, ride_id)
+    if to == S.completed and ride.status == S.in_progress:
+        # FR-45. Set before the state changes: the database locks money columns after completion.
+        fs = db.get(FareSettings, ride.fare_settings_id)
+        ride.commission_amount = fares.commission(ride.locked_fare, fs.commission_rate)
     transition(db, ride, to, user.user_id, now)
     if to == S.completed:
-        fs = db.get(FareSettings, ride.fare_settings_id)
-        ride.commission_amount = fares.commission(ride.locked_fare, fs.commission_rate)   # FR-45
         db.add(Payment(ride_id=ride.ride_id, amount=ride.locked_fare, status=PaymentStatus.pending))  # FR-43
     _commit(db)
     db.refresh(ride)
@@ -452,6 +480,8 @@ def confirm_payment(db: Session, user: User, ride_id: int, received: bool,
         pay.status, pay.confirmed_at, pay.flagged = PaymentStatus.paid, now, False
     else:
         pay.flagged = True
+    emit(db, [ride.passenger_id, ride.driver_id], f"ride:{ride.ride_id}", "payment.status",
+         {"ride_id": ride.ride_id, "status": pay.status, "flagged": pay.flagged})
     _commit(db)
     db.refresh(ride)
     return ride

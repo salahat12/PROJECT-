@@ -2,7 +2,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.modules.rides.models import CancelledBy, OfferResponse, PaymentStatus, RideStatus
 
@@ -58,7 +58,7 @@ class AvailabilityRequest(BaseModel):
 class LocationUpdate(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
-    recorded_at: datetime | None = None
+    recorded_at: AwareDatetime | None = None
 
 
 class PersonOut(BaseModel):

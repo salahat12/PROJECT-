@@ -63,4 +63,4 @@
 
 ## كود تطبيق مشوار
 
-مجلد [`mishwar-app/`](mishwar-app/) فيه كود الـbackend (FastAPI + PostgreSQL/PostGIS). Build Step 1: الحسابات والأدوار. Build Step 2: الأجرة الثابتة بالشيكل، طلب الرحلة، مطابقة السائقين بالتناوب، حالات الرحلة، التتبع والدفع النقدي. فيه 52 اختبار، وكلها ناجحة. التفاصيل في [`mishwar-app/backend/README.md`](mishwar-app/backend/README.md).
+مجلد [`mishwar-app/`](mishwar-app/) فيه كود الـbackend (FastAPI + PostgreSQL/PostGIS). Build Step 1: الحسابات والأدوار. Build Step 2: الأجرة الثابتة بالشيكل، طلب الرحلة، مطابقة السائقين بالتناوب، حالات الرحلة، التتبع والدفع النقدي. Build Step 3: الأحداث الفورية (WebSocket) والإشعارات داخل التطبيق والتقييمات. فيه 66 اختبار، وكلها ناجحة. التفاصيل في [`mishwar-app/backend/README.md`](mishwar-app/backend/README.md).

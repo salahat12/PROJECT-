@@ -23,7 +23,8 @@ from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.modules.identity.service import create_admin  # noqa: E402
 
-_TABLES = ["payments", "ride_locations", "ride_offers", "ride_status_history", "rides",
+_TABLES = ["ratings", "notifications", "device_tokens", "payments", "ride_locations",
+           "ride_offers", "ride_status_history", "rides",
            "revoked_tokens", "account_actions", "vehicles", "drivers", "users"]
 
 

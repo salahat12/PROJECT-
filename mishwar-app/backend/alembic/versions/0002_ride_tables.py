@@ -121,8 +121,8 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_ride_status_history_ride_id'), 'ride_status_history', ['ride_id'], unique=False)
 
-    # First fare-settings version. PLACEHOLDER: these are the sample values from Appendix 3-B,
-    # used only so the system works end to end. An admin must set the real prices (FR-41).
+    # First fare-settings version. PLACEHOLDER: base and per-km are the sample values of
+    # Appendix 3-B; the rounding step and the 10 % commission have no source in the report. An admin must set the real prices (FR-41).
     fare_settings = sa.table("fare_settings", sa.column("base_fare", sa.Numeric),
                              sa.column("price_per_km", sa.Numeric), sa.column("rounding_step", sa.Numeric),
                              sa.column("commission_rate", sa.Numeric), sa.column("currency", sa.String),
@@ -130,7 +130,7 @@ def upgrade() -> None:
     op.bulk_insert(fare_settings, [{
         "base_fare": 1.00, "price_per_km": 0.30, "rounding_step": 0.10, "commission_rate": 0.10,
         "currency": "ILS",
-        "note": "PLACEHOLDER sample values (Appendix 3-B). Replace with approved prices before the pilot.",
+        "note": "PLACEHOLDER. Base and per-km: Appendix 3-B samples. Rounding and commission: no source. Replace with approved prices before the pilot.",
     }])
 
 

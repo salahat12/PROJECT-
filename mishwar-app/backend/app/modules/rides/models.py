@@ -159,6 +159,9 @@ class RideOffer(Base):
         # FR-49: one open offer per ride at any time.
         Index("uq_ride_offers_one_pending", "ride_id", unique=True,
               postgresql_where=text("response = 'pending'")),
+        # A driver answers one offer at a time (UC-07).
+        Index("uq_ride_offers_one_pending_per_driver", "driver_id", unique=True,
+              postgresql_where=text("response = 'pending'")),
     )
 
 

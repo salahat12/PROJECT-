@@ -20,6 +20,7 @@ from app.modules.identity.models import (
     VehicleType,
     VerificationStatus,
 )
+from app.modules.notifications.service import notify
 
 
 def _phone_taken(db: Session, phone: str) -> bool:
@@ -173,6 +174,7 @@ def approve_driver(db: Session, admin: User, driver_id: int) -> Driver:
     driver = _pending_driver(db, driver_id)
     driver.verification_status = VerificationStatus.approved
     driver.verified_by, driver.verified_at = admin.user_id, datetime.now(UTC)
+    notify(db, driver_id, "application_approved")
     db.commit()
     return driver
 
@@ -182,6 +184,7 @@ def reject_driver(db: Session, admin: User, driver_id: int, reason: str) -> Driv
     driver.verification_status = VerificationStatus.rejected
     driver.verified_by, driver.verified_at = admin.user_id, datetime.now(UTC)
     driver.rejection_reason = reason
+    notify(db, driver_id, "application_rejected", reason=reason)
     db.commit()
     return driver
 
@@ -209,6 +212,9 @@ def apply_account_action(db: Session, admin: User, target_id: int,
                            reason=data.reason, start_at=now,
                            end_at=data.end_at if data.action == AccountActionType.suspension else None)
     db.add(action)
+    if data.action in (AccountActionType.suspension, AccountActionType.block):   # FR-83
+        kind = "account_suspended" if data.action == AccountActionType.suspension else "account_blocked"
+        notify(db, target.user_id, kind, reason=data.reason)
     db.commit()
     return action
 

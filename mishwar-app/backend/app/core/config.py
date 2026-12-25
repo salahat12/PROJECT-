@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     offer_timeout_seconds: int = 20
     max_offers: int = 5
     no_show_wait_minutes: int = 5
+    rating_window_hours: int = 24  # FR-76 PLACEHOLDER
     # Background worker that expires unanswered offers. Tests turn it off and call sweep().
     matching_worker: bool = True
 
