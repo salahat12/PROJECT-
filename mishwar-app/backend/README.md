@@ -96,6 +96,8 @@ required photo is missing (`PHOTOS_MISSING`).
 - **Who can see them:** administrators, through `GET /api/v1/admin/drivers/{id}/photos/{kind}`. The passenger sees
   the personal photo only, during the active ride (FR-52, FR-20): `GET /api/v1/rides/{id}/driver/photo`. There are
   no public links, and responses are not cached.
+- **Phone number:** the driver's number is in the ride's `driver.phone` from acceptance until the ride ends
+  (FR-116), so the passenger can call through the phone's dialler.
 - **Storage:** table `driver_photos` in the database, so database backups contain them too: protect the backups.
   Each image is decoded and saved again, which removes GPS and other hidden data. They are not encrypted separately.
 - **Differences from the report:** Appendix 3-A sends the photos inside the registration request; here they follow

@@ -76,6 +76,8 @@ class DriverCard(PersonOut):
     make_model: str
     color: str | None
     distance_km: Decimal | None
+    # FR-116: only while the ride is active (FR-20).
+    phone: str | None
 
 
 class PaymentOut(BaseModel):

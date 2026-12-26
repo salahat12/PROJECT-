@@ -256,7 +256,8 @@ def ride_out(db: Session, ride: Ride, viewer: User) -> schemas.RideOut:
             user_id=du.user_id, full_name=du.full_name, photo_url=du.photo_url, avg_rating=du.avg_rating,
             vehicle_type=db.get(VehicleType, v.vehicle_type_id).name, plate_number=v.plate_number,
             make_model=v.make_model, color=v.color,
-            distance_km=Decimal(str(round(dist / 1000, 2))) if dist is not None else None)
+            distance_km=Decimal(str(round(dist / 1000, 2))) if dist is not None else None,
+            phone=du.phone if ride.status in DRIVER_BUSY_STATES else None)
     pu, do = _latlng(ride.pickup_point), _latlng(ride.dropoff_point)
     return schemas.RideOut(
         ride_id=ride.ride_id, status=ride.status,

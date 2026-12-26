@@ -190,3 +190,21 @@ def test_not_paid_is_flagged(client, admin_token, db):
     assert r.json()["payment"]["flagged"] is True and r.json()["payment"]["status"] == "pending"
     db.expire_all()
     assert db.get(Ride, rid).payment.flagged
+
+
+def test_passenger_can_call_the_driver_only_during_the_ride(client, admin_token, passenger_token):
+    d, _ = make_driver(client, admin_token, 1)
+    rid = request_ride(client, passenger_token)["ride_id"]
+
+    def ride():
+        return client.get(f"{API}/rides/{rid}", headers=auth(passenger_token)).json()
+
+    assert ride()["driver"] is None
+    offer = current_offer(client, d)
+    client.post(f"{API}/offers/{offer['offer_id']}/accept", headers=auth(d))
+    assert ride()["driver"]["phone"] == "+970562222201"
+    for step in ("arrived", "start"):
+        client.post(f"{API}/rides/{rid}/{step}", headers=auth(d))
+        assert ride()["driver"]["phone"]
+    client.post(f"{API}/rides/{rid}/complete", headers=auth(d))
+    assert ride()["driver"]["full_name"] and ride()["driver"]["phone"] is None

@@ -1,6 +1,6 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../models.dart';
@@ -64,6 +64,17 @@ class _PassengerRideState extends State<PassengerRide> {
       ..removeListener(_changed)
       ..dispose();
     super.dispose();
+  }
+
+  /// FR-116: the phone's own dialler; the passenger presses call there.
+  Future<void> _call(String phone) async {
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri(scheme: 'tel', path: phone));
+    } on PlatformException {
+      // Shown below: a tablet may have no dialler.
+    }
+    if (!ok && mounted) toast(context, 'لم نتمكن من فتح الاتصال. رقم السائق ${ltr(phone)}');
   }
 
   Future<void> _cancel() async {
@@ -157,6 +168,8 @@ class _PassengerRideState extends State<PassengerRide> {
     return [
       _Steps(r.status),
       Person(d, photo: _face, detail: [d['make_model'], ?d['color']].join('، '), end: Plate('${d['plate_number']}')),
+      if (d['phone'] != null)
+        ActionButton(label: 'اتصل بالسائق', kind: Kind.outline, onPressed: () => _call('${d['phone']}')),
       RouteLines(r.pickup.label, r.dropoff.label),
       Fact('السعر الثابت، نقداً', r.fare),
       if (r.status != RideStatus.inProgress) ActionButton(label: 'إلغاء الرحلة', kind: Kind.danger, onPressed: _cancel),

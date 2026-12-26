@@ -316,7 +316,7 @@ class _DriverHomeState extends State<DriverHome> with WidgetsBindingObserver {
                 if (!rejected) ...[
                   DriverPhotos(session: widget.session),
                   const Text(
-                    'صورتك الشخصية يراها الراكب أثناء رحلته معك فقط، ورخصتك يراها المشرف وحده. إذا رُفض الطلب تُحذف الصور بعد 30 يوماً.',
+                    'صورتك الشخصية ورقم هاتفك يراهما الراكب أثناء رحلته معك فقط، ورخصتك يراها المشرف وحده. إذا رُفض الطلب تُحذف الصور بعد 30 يوماً.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: C.muted, fontSize: 14.5, height: 1.6),
                   ),

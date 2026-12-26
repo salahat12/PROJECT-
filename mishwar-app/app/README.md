@@ -62,5 +62,4 @@ Android or iOS phone yet.**
   only. The pilot needs the team's own servers or an agreement with a provider.
 - The driver must keep the app open: location in the background and push notifications (Firebase) are not built.
 - Release builds need HTTPS and a signing key.
-- "Call driver" (Figure 4.5) is left out: the backend does not share phone numbers, and the report marks it
-  [TO BE CONFIRMED]. 
+- "Call driver" (FR-116) opens the phone's dialler; it has not been tried on a real phone yet.
