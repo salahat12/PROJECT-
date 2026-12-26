@@ -12,7 +12,16 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.modules.identity.models import Driver, Role, User, Vehicle, VehicleType, VerificationStatus
+from app.modules.identity import photos
+from app.modules.identity.models import (
+    Driver,
+    PhotoKind,
+    Role,
+    User,
+    Vehicle,
+    VehicleType,
+    VerificationStatus,
+)
 from app.modules.notifications.realtime import emit
 from app.modules.notifications.service import notify
 from app.modules.rides import fares, matching, routing, schemas
@@ -366,6 +375,13 @@ def last_location(db: Session, user: User, ride_id: int) -> schemas.LocationOut:
         raise AppError(404, "LOCATION_UNAVAILABLE", "Location unavailable.")
     lat, lng = _latlng(d.current_location)
     return schemas.LocationOut(lat=lat, lng=lng, recorded_at=d.location_updated_at)
+
+
+def driver_photo(db: Session, user: User, ride_id: int) -> bytes:
+    ride = get_ride(db, user, ride_id)
+    if ride.driver_id is None or ride.status not in DRIVER_BUSY_STATES:
+        raise AppError(410, "TRACKING_ENDED", "The driver's photo is shown during an active ride only.")
+    return photos.image(db, ride.driver_id, PhotoKind.personal)
 
 
 def ride_route(db: Session, router, user: User, ride_id: int) -> schemas.RouteOut:

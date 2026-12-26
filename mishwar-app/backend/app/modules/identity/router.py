@@ -88,7 +88,7 @@ def driver_photo(driver_id: int, kind: PhotoKind, _: User = Depends(admin_only),
                  db: Session = Depends(get_db)):
     """UC-15 step 2. Administrators only, and never kept in a browser or proxy cache."""
     return Response(photos.image(db, driver_id, kind), media_type="image/jpeg",
-                    headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+                    headers=photos.response_headers())
 
 
 @admin_router.post("/drivers/{driver_id}/approve", status_code=http.HTTP_204_NO_CONTENT)

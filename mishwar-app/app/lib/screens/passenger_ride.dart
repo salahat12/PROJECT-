@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../api.dart';
 import '../models.dart';
 import '../session.dart';
 import '../theme.dart';
@@ -20,7 +23,33 @@ class _PassengerRideState extends State<PassengerRide> {
   late final RideWatcher _w = RideWatcher(widget.session, widget.ride)..addListener(_changed);
   late RideStatus _last = widget.ride.status;
 
+  /// FR-52: the driver's face, read once for each driver of this ride.
+  Uint8List? _face;
+  int? _faceOf;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFace();
+  }
+
+  Future<void> _loadFace() async {
+    final r = _w.ride;
+    final id = r.status.withDriver ? r.driver!['user_id'] as int : null;
+    if (id == _faceOf) return;
+    _faceOf = id;
+    _face = null;
+    if (id == null) return;
+    try {
+      final bytes = await widget.session.api.getBytes('/rides/${r.id}/driver/photo');
+      if (mounted && _faceOf == id) setState(() => _face = bytes);
+    } on ApiError catch (e) {
+      if (e.offline && _faceOf == id) _faceOf = null; // tried again with the next ride update
+    }
+  }
+
   void _changed() {
+    _loadFace();
     final now = _w.ride.status;
     if (_last == RideStatus.accepted && now.searchingNow) {
       toast(context, 'اعتذر السائق. نبحث لك عن سائق آخر بنفس السعر.');
@@ -127,7 +156,7 @@ class _PassengerRideState extends State<PassengerRide> {
     final d = r.driver!;
     return [
       _Steps(r.status),
-      Person(d, detail: [d['make_model'], ?d['color']].join('، '), end: Plate('${d['plate_number']}')),
+      Person(d, photo: _face, detail: [d['make_model'], ?d['color']].join('، '), end: Plate('${d['plate_number']}')),
       RouteLines(r.pickup.label, r.dropoff.label),
       Fact('السعر الثابت، نقداً', r.fare),
       if (r.status != RideStatus.inProgress) ActionButton(label: 'إلغاء الرحلة', kind: Kind.danger, onPressed: _cancel),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -197,21 +198,57 @@ class DropoffDot extends StatelessWidget {
   );
 }
 
+/// A photo over the page, with zoom.
+Future<void> showPhoto(BuildContext context, Uint8List bytes, String label) => showDialog<void>(
+  context: context,
+  builder: (context) => Dialog(
+    insetPadding: const EdgeInsets.all(24),
+    clipBehavior: Clip.antiAlias,
+    child: Stack(
+      children: [
+        InteractiveViewer(maxScale: 6, child: Image.memory(bytes, semanticLabel: label)),
+        PositionedDirectional(
+          top: 10,
+          end: 10,
+          child: IconButton.filled(
+            tooltip: 'إغلاق الصورة',
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close),
+          ),
+        ),
+      ],
+    ),
+  ),
+);
+
 class Person extends StatelessWidget {
-  const Person(this.person, {super.key, this.detail, this.end});
+  const Person(this.person, {super.key, this.detail, this.end, this.photo});
   final Json person;
   final String? detail;
   final Widget? end;
+  final Uint8List? photo;
   @override
   Widget build(BuildContext context) {
+    final photo = this.photo;
     final rating = person['avg_rating'];
     return Row(
       children: [
-        const CircleAvatar(
-          radius: 26,
-          backgroundColor: Color(0xFFC9D6C6),
-          child: Icon(Icons.person, color: C.olive2, size: 30),
-        ),
+        if (photo == null)
+          const CircleAvatar(
+            radius: 26,
+            backgroundColor: Color(0xFFC9D6C6),
+            child: Icon(Icons.person, color: C.olive2, size: 30),
+          )
+        else
+          Semantics(
+            button: true,
+            label: 'تكبير صورة ${person['full_name']}',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => showPhoto(context, photo, 'صورة ${person['full_name']}'),
+              child: CircleAvatar(radius: 32, backgroundImage: MemoryImage(photo)),
+            ),
+          ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

@@ -1,16 +1,19 @@
 """Photos of a driver application (FR-02, UC-02, UC-15).
 
-They are personal documents, so they are never public files: the images are stored in the database, no
-endpoint returns a link, and only an administrator can open one. Each upload is decoded and saved again as a
+They are personal documents, so they are never public files: the images are stored in the database and no
+endpoint returns a link. Administrators can open them; a passenger can see only the personal photo of their
+driver, during the ride (FR-52, FR-20). Each upload is decoded and saved again as a
 new JPEG. That refuses anything that is not a real photo and drops hidden data such as the GPS position."""
+from datetime import datetime, timedelta
 from io import BytesIO
 
 from fastapi import Request
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.modules.identity.models import Driver, DriverPhoto, PhotoKind, VerificationStatus
 
@@ -51,6 +54,8 @@ def clean(data: bytes) -> bytes:
 
 
 def save(db: Session, driver_id: int, kind: PhotoKind, data: bytes) -> Driver:
+    if kind not in get_settings().driver_photos:
+        raise AppError(422, "PHOTO_NOT_NEEDED", "This photo is not collected.")
     image = clean(data)
     # Locked, so a photo cannot be swapped while an admin is approving the application.
     driver = db.get(Driver, driver_id, with_for_update=True, populate_existing=True)
@@ -70,3 +75,18 @@ def image(db: Session, driver_id: int, kind: PhotoKind) -> bytes:
     if found is None:
         raise AppError(404, "NOT_FOUND", "This photo was not uploaded.")
     return found
+
+
+def delete_expired(db: Session, now: datetime) -> int:
+    """Deletes the photos of applications rejected long enough ago. Photos of approved drivers stay."""
+    limit = now - timedelta(days=get_settings().rejected_photo_days)
+    rejected = select(Driver.driver_id).where(Driver.verification_status == VerificationStatus.rejected,
+                                              Driver.verified_at < limit)
+    gone = db.execute(delete(DriverPhoto).where(DriverPhoto.driver_id.in_(rejected))
+                      .execution_options(synchronize_session=False)).rowcount
+    db.commit()
+    return gone
+
+
+def response_headers() -> dict[str, str]:
+    return {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}

@@ -158,6 +158,7 @@ class _DriversPageState extends State<DriversPage> {
             api: widget.api,
             driverId: id,
             data: r,
+            pending: _status == 'pending',
             askAgain: _status == 'pending' ? (kind) => _askAgain(id, kind) : null,
           ),
           if (v != null)
@@ -418,7 +419,8 @@ class UserDetail extends StatelessWidget {
                 if (vehicle != null) Fact('السيارة', '${vehicle['make_model']}، لوحة ${ltr(vehicle['plate_number'])}'),
               ],
             ),
-          if (driver != null) PhotosPanel(api: api, driverId: id, data: driver),
+          if (driver != null)
+            PhotosPanel(api: api, driverId: id, data: driver, pending: driver['verification_status'] == 'pending'),
           Panel(
             title: 'إجراء على الحساب',
             children: [

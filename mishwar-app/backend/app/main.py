@@ -2,6 +2,7 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,6 +23,25 @@ from app.modules.rides.router import (
 
 API_PREFIX = "/api/v1"
 log = logging.getLogger("mishwar")
+
+
+async def _photo_cleanup(stop: asyncio.Event) -> None:
+    """Once an hour, deletes photos of applications that were rejected long ago."""
+    from app.db.session import SessionLocal
+    from app.modules.identity.photos import delete_expired
+    while not stop.is_set():
+        try:
+            def run():
+                with SessionLocal() as db:
+                    return delete_expired(db, datetime.now(UTC))
+            if gone := await asyncio.to_thread(run):
+                log.info("deleted %s photos of rejected applications", gone)
+        except Exception:  # keep the worker alive; the error is logged
+            log.exception("photo cleanup failed")
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=3600)
+        except TimeoutError:
+            pass
 
 
 async def _matching_worker(stop: asyncio.Event) -> None:
@@ -45,11 +65,11 @@ async def _matching_worker(stop: asyncio.Event) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     stop = asyncio.Event()
-    task = asyncio.create_task(_matching_worker(stop)) if get_settings().matching_worker else None
+    workers = [_matching_worker(stop), _photo_cleanup(stop)] if get_settings().matching_worker else []
+    tasks = [asyncio.create_task(w) for w in workers]
     yield
     stop.set()
-    if task:
-        await task
+    await asyncio.gather(*tasks)
 
 
 def create_app() -> FastAPI:

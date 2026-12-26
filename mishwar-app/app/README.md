@@ -63,4 +63,4 @@ Android or iOS phone yet.**
 - The driver must keep the app open: location in the background and push notifications (Firebase) are not built.
 - Release builds need HTTPS and a signing key.
 - "Call driver" (Figure 4.5) is left out: the backend does not share phone numbers, and the report marks it
-  [TO BE CONFIRMED]. The driver's photo is not shown to passengers yet.
+  [TO BE CONFIRMED]. 

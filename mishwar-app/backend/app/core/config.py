@@ -16,9 +16,11 @@ class Settings(BaseSettings):
     # Browser origins allowed to call the API (web build of the app, admin dashboard), as a JSON list.
     cors_origins: list[str] = []
 
-    # Photos a driver must send before the application can be approved. FR-02 asks for the personal and
-    # licence photos; the ID card photo was added on 25 Dec 2026. Remove it here to stop collecting it.
-    driver_photos: list[str] = ["personal", "national_id", "license"]
+    # Photos a driver must send before the application can be approved. As in FR-02: the
+    # ID card is not photographed, only its number is kept. Kinds left out of this list are refused.
+    driver_photos: list[str] = ["personal", "license"]
+    # Photos of a rejected application are deleted this many days after the decision.
+    rejected_photo_days: int = 30
 
     # Routing (FR-94). OSRM is the chosen provider (decision: OSM + OSRM). The public demo
     # server is fine for development only; production must point to the team's own OSRM.
@@ -38,7 +40,7 @@ class Settings(BaseSettings):
     max_offers: int = 5
     no_show_wait_minutes: int = 5
     rating_window_hours: int = 24  # FR-76 PLACEHOLDER
-    # Background worker that expires unanswered offers. Tests turn it off and call sweep().
+    # Background workers: unanswered offers, and old photos. Tests turn them off and call the functions.
     matching_worker: bool = True
 
 

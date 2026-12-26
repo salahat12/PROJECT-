@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.modules.identity import photos
 from app.modules.identity.deps import current_user, require_role
 from app.modules.identity.models import Role, User
 from app.modules.rides import schemas, service
@@ -51,6 +52,14 @@ def get_ride(ride_id: int, user: User = Depends(current_user), db: Session = Dep
 def ride_location(ride_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """FR-67: the driver's latest position while the ride is active."""
     return service.last_location(db, user, ride_id)
+
+
+@rides_router.get("/{ride_id}/driver/photo", response_class=Response,
+                  responses={200: {"content": {"image/jpeg": {}}}})
+def ride_driver_photo(ride_id: int, user: User = Depends(passenger_only), db: Session = Depends(get_db)):
+    """FR-52: the driver's personal photo, for the passenger, only while the ride is active (FR-20)."""
+    return Response(service.driver_photo(db, user, ride_id), media_type="image/jpeg",
+                    headers=photos.response_headers())
 
 
 @rides_router.get("/{ride_id}/route", response_model=schemas.RouteOut)

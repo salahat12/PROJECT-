@@ -12,12 +12,21 @@ import 'people.dart' show when;
 /// UC-15 step 2: the photos of an application. They are read with the admin's session each time and
 /// kept only in memory.
 class PhotosPanel extends StatelessWidget {
-  const PhotosPanel({super.key, required this.api, required this.driverId, required this.data, this.askAgain});
+  const PhotosPanel({
+    super.key,
+    required this.api,
+    required this.driverId,
+    required this.data,
+    required this.pending,
+    this.askAgain,
+  });
   final Api api;
   final int driverId;
 
   /// Holds `photos` and `missing_photos`.
   final Json data;
+
+  final bool pending;
 
   /// Given while the application is pending.
   final Future<void> Function(String kind)? askAgain;
@@ -25,7 +34,16 @@ class PhotosPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photos = {for (final p in (data['photos'] as List).cast<Json>()) '${p['kind']}': p};
-    final missing = {for (final k in data['missing_photos'] as List) '$k'};
+    final missing = {
+      if (pending)
+        for (final k in data['missing_photos'] as List) '$k',
+    };
+    if (photos.isEmpty && missing.isEmpty) {
+      return const Panel(
+        title: 'الصور',
+        children: [Text('لا صور محفوظة لهذا الطلب.', style: TextStyle(color: C.muted))],
+      );
+    }
     return Panel(
       title: 'الصور',
       children: [
@@ -96,28 +114,6 @@ class _Photo extends StatefulWidget {
 class _PhotoState extends State<_Photo> {
   late Future<Uint8List> _bytes = widget.load();
 
-  void _open(Uint8List bytes) => showDialog<void>(
-    context: context,
-    builder: (context) => Dialog(
-      insetPadding: const EdgeInsets.all(24),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          InteractiveViewer(maxScale: 6, child: Image.memory(bytes, semanticLabel: widget.label)),
-          PositionedDirectional(
-            top: 10,
-            end: 10,
-            child: IconButton.filled(
-              tooltip: 'إغلاق الصورة',
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 140,
@@ -141,7 +137,7 @@ class _PhotoState extends State<_Photo> {
             button: true,
             label: 'تكبير ${widget.label}',
             child: InkWell(
-              onTap: () => _open(bytes),
+              onTap: () => showPhoto(context, bytes, widget.label),
               child: Ink.image(image: MemoryImage(bytes), fit: BoxFit.cover),
             ),
           );

@@ -128,7 +128,7 @@ def photo(size=(900, 600), fmt="JPEG", **save) -> bytes:
     return out.getvalue()
 
 
-def send_photos(client, token, kinds=("personal", "national_id", "license")) -> None:
+def send_photos(client, token, kinds=("personal", "license")) -> None:
     for kind in kinds:
         r = client.put(f"/api/v1/me/driver/photos/{kind}", headers=auth(token), content=photo())
         assert r.status_code == 200, r.text

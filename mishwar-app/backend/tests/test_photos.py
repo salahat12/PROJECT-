@@ -1,11 +1,14 @@
 """Photos of the driver application (FR-02, UC-02 5b, UC-15 step 2)."""
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 
 import pytest
 from PIL import Image
 
 from app.core.config import get_settings
+from app.modules.identity.photos import delete_expired
 from tests.conftest import auth, driver_payload, photo, send_photos
+from tests.rides_helpers import make_driver, register_passenger, request_ride
 
 API = "/api/v1"
 
@@ -23,17 +26,17 @@ def test_approval_needs_every_photo(client, admin_token, driver):
     url, h = f"{API}/admin/drivers/{driver['user_id']}", auth(admin_token)
     r = client.post(f"{url}/approve", headers=h)
     assert r.status_code == 409 and r.json()["error"]["code"] == "PHOTOS_MISSING"
-    assert r.json()["error"]["details"]["missing"] == ["personal", "national_id", "license"]
+    assert r.json()["error"]["details"]["missing"] == ["personal", "license"]
 
-    send_photos(client, driver["access_token"], ["personal", "license"])
+    send_photos(client, driver["access_token"], ["personal"])
     me = client.get(f"{API}/me", headers=auth(driver["access_token"])).json()["driver"]
-    assert me["missing_photos"] == ["national_id"]
-    assert [p["kind"] for p in me["photos"]] == ["personal", "license"]
+    assert me["missing_photos"] == ["license"]
+    assert [p["kind"] for p in me["photos"]] == ["personal"]
     assert client.post(f"{url}/approve", headers=h).status_code == 409
 
-    send_photos(client, driver["access_token"], ["national_id"])
+    send_photos(client, driver["access_token"], ["license"])
     row = client.get(f"{API}/admin/drivers", headers=h).json()[0]
-    assert row["missing_photos"] == [] and len(row["photos"]) == 3
+    assert row["missing_photos"] == [] and len(row["photos"]) == 2
     assert client.post(f"{url}/approve", headers=h).status_code == 204
 
 
@@ -91,7 +94,47 @@ def test_replace_until_decided(client, admin_token, driver):
 
 def test_unknown_kind_and_configured_list(client, admin_token, driver, monkeypatch):
     assert _put(client, driver, photo(), kind="passport").status_code == 422
+    r = _put(client, driver, photo(), kind="national_id")  # the ID card is not photographed (FR-02)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "PHOTO_NOT_NEEDED"
     monkeypatch.setattr(get_settings(), "driver_photos", ["license"])
     send_photos(client, driver["access_token"], ["license"])
     url = f"{API}/admin/drivers/{driver['user_id']}/approve"
     assert client.post(url, headers=auth(admin_token)).status_code == 204
+
+
+def test_photos_of_rejected_applications_are_deleted_after_30_days(client, admin_token, driver, db):
+    kept = client.post(f"{API}/auth/register/driver", json=driver_payload(
+        phone="0562222299", national_id="123456799", plate_number="0-1299-56")).json()
+    h = auth(admin_token)
+    for d in (driver, kept):
+        send_photos(client, d["access_token"])
+    client.post(f"{API}/admin/drivers/{driver['user_id']}/reject", headers=h, json={"reason": "unclear"})
+    client.post(f"{API}/admin/drivers/{kept['user_id']}/approve", headers=h)
+    now = datetime.now(UTC)
+    assert delete_expired(db, now + timedelta(days=29)) == 0
+    assert delete_expired(db, now + timedelta(days=31)) == 2
+    url = f"{API}/admin/drivers/%s/photos/license"
+    assert client.get(url % driver["user_id"], headers=h).status_code == 404
+    assert client.get(url % kept["user_id"], headers=h).status_code == 200
+
+
+def test_passenger_sees_the_drivers_face_only_during_the_ride(client, admin_token, passenger_token):
+    d, did = make_driver(client, admin_token, 1)
+    other = register_passenger(client, "0591111112")
+    ride = request_ride(client, passenger_token)
+    rid = ride["ride_id"]
+    url = f"{API}/rides/{rid}/driver/photo"
+    see = lambda token: client.get(url, headers=auth(token)).status_code  # noqa: E731
+    assert see(passenger_token) == 410  # still searching
+    offer = client.get(f"{API}/driver/offer", headers=auth(d)).json()
+    client.post(f"{API}/offers/{offer['offer_id']}/accept", headers=auth(d))
+    r = client.get(url, headers=auth(passenger_token))
+    assert r.status_code == 200 and r.headers["cache-control"] == "private, no-store"
+    assert see(other) == 404 and see(d) == 403
+    licence = client.get(f"{API}/admin/drivers/{did}/photos/license", headers=auth(passenger_token))
+    assert licence.status_code == 403
+    for step in ("arrived", "start"):
+        client.post(f"{API}/rides/{rid}/{step}", headers=auth(d))
+        assert see(passenger_token) == 200
+    client.post(f"{API}/rides/{rid}/complete", headers=auth(d))
+    assert see(passenger_token) == 410
