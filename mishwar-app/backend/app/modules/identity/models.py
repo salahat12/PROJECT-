@@ -1,6 +1,6 @@
 """Tables USERS, DRIVERS, VEHICLE_TYPES, VEHICLES and ACCOUNT_ACTIONS from the ERD (Section 3.4.4).
 
-REVOKED_TOKENS is an addition to the ERD, needed for logout (FR-07)."""
+SESSIONS and LOGIN_ATTEMPTS are additions to the ERD, needed for FR-07, NFR-07 and UC-03 3a."""
 import enum
 from datetime import date, datetime
 
@@ -164,10 +164,23 @@ class AccountAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
-class RevokedToken(Base):
-    """Addition to the ERD: tokens invalidated by logout (FR-07)."""
-    __tablename__ = "revoked_tokens"
+class UserSession(Base):
+    """Addition to the ERD: one row per log-in. Logout deletes it (FR-07), and it stops working
+    after 30 days without use (NFR-07)."""
+    __tablename__ = "sessions"
 
     jti: Mapped[str] = mapped_column(String(64), primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class LoginAttempt(Base):
+    """Addition to the ERD: recent failed log-ins (UC-03 3a). Kept by phone number, registered or
+    not, so that the lock does not show which numbers have an account."""
+    __tablename__ = "login_attempts"
+    __table_args__ = (Index("ix_login_attempts_phone", "phone", "attempted_at"),)
+
+    attempt_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    phone: Mapped[str] = mapped_column(String(20))
+    attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

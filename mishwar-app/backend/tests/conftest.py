@@ -25,7 +25,7 @@ from app.modules.identity.service import create_admin  # noqa: E402
 
 _TABLES = ["ratings", "notifications", "device_tokens", "payments", "ride_locations",
            "ride_offers", "ride_status_history", "rides",
-           "revoked_tokens", "account_actions", "driver_photos", "vehicles", "drivers", "users"]
+           "sessions", "login_attempts", "account_actions", "driver_photos", "vehicles", "drivers", "users"]
 
 
 def _create_database_if_missing() -> None:

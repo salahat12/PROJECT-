@@ -31,6 +31,12 @@ class ApiError implements Exception {
       final head = details?['status'] == 'blocked' ? 'حسابك محظور.' : 'حسابك موقوف مؤقتاً.';
       return reason == null ? head : '$head السبب: $reason';
     }
+    if (code == 'LOGIN_LOCKED') {
+      final until = DateTime.tryParse('${details?['until']}')?.toLocal().add(const Duration(minutes: 1));
+      const head = 'محاولات خاطئة كثيرة، فأوقفنا الدخول بهذا الرقم مؤقتاً.';
+      if (until == null) return '$head حاول لاحقاً.';
+      return '$head حاول بعد الساعة ${until.hour}:${'${until.minute}'.padLeft(2, '0')}.';
+    }
     return _texts[code] ?? 'حدث خطأ غير متوقع. حاول مرة أخرى.';
   }
 

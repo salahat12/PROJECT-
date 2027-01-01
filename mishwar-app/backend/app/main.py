@@ -25,19 +25,29 @@ API_PREFIX = "/api/v1"
 log = logging.getLogger("mishwar")
 
 
-async def _photo_cleanup(stop: asyncio.Event) -> None:
-    """Once an hour, deletes photos of applications that were rejected long ago."""
+def delete_old_data(now: datetime) -> dict[str, int]:
+    """Each kind is deleted on its own, so that a failure in one does not keep the others."""
     from app.db.session import SessionLocal
-    from app.modules.identity.photos import delete_expired
-    while not stop.is_set():
+    from app.modules.identity import photos, sessions
+    from app.modules.rides.service import delete_old_locations
+    gone = {}
+    for kind, job in (("photos of rejected applications", photos.delete_expired),
+                      ("ride positions", delete_old_locations),
+                      ("ended sessions and log-in attempts", sessions.delete_old)):
         try:
-            def run():
-                with SessionLocal() as db:
-                    return delete_expired(db, datetime.now(UTC))
-            if gone := await asyncio.to_thread(run):
-                log.info("deleted %s photos of rejected applications", gone)
-        except Exception:  # keep the worker alive; the error is logged
-            log.exception("photo cleanup failed")
+            with SessionLocal() as db:
+                gone[kind] = job(db, now)
+        except Exception:
+            log.exception("deleting old %s failed", kind)
+    return gone
+
+
+async def _cleanup_worker(stop: asyncio.Event) -> None:
+    """Once an hour, deletes data that has reached the end of its time (NFR-11)."""
+    while not stop.is_set():
+        gone = await asyncio.to_thread(delete_old_data, datetime.now(UTC))
+        if any(gone.values()):
+            log.info("deleted old data: %s", gone)
         try:
             await asyncio.wait_for(stop.wait(), timeout=3600)
         except TimeoutError:
@@ -65,7 +75,7 @@ async def _matching_worker(stop: asyncio.Event) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     stop = asyncio.Event()
-    workers = [_matching_worker(stop), _photo_cleanup(stop)] if get_settings().matching_worker else []
+    workers = [_matching_worker(stop), _cleanup_worker(stop)] if get_settings().matching_worker else []
     tasks = [asyncio.create_task(w) for w in workers]
     yield
     stop.set()

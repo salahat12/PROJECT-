@@ -10,8 +10,14 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://mishwar:mishwar@localhost:5432/mishwar"
     jwt_secret: str = "dev-only-secret-change-me-before-any-deployment"
     jwt_algorithm: str = "HS256"
-    # Token lifetime. PLACEHOLDER value until the team agrees on session length.
-    access_token_minutes: int = 60 * 24 * 7
+    # NFR-07: a session ends after this many days without use.
+    session_idle_days: int = 30
+    # UC-03 3a: this many wrong passwords within the window lock log-in for that phone number.
+    login_max_failures: int = 5
+    login_window_minutes: int = 15
+    login_lock_minutes: int = 15
+    # NFR-11: positions recorded during rides are deleted after this many days.
+    location_history_days: int = 90
 
     # Browser origins allowed to call the API (web build of the app, admin dashboard), as a JSON list.
     cors_origins: list[str] = []
@@ -40,7 +46,8 @@ class Settings(BaseSettings):
     max_offers: int = 5
     no_show_wait_minutes: int = 5
     rating_window_hours: int = 24  # FR-76 PLACEHOLDER
-    # Background workers: unanswered offers, and old photos. Tests turn them off and call the functions.
+    # Background workers: unanswered offers, and deletion of old data.
+    # Tests turn them off and call the functions.
     matching_worker: bool = True
 
 

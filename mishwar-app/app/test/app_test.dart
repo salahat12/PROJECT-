@@ -8,6 +8,7 @@ import 'package:mishwar/admin/prices.dart';
 import 'package:mishwar/admin/today.dart';
 import 'package:mishwar/api.dart';
 import 'package:mishwar/models.dart';
+import 'package:mishwar/places.dart';
 import 'package:mishwar/screens/driver_photos.dart';
 import 'package:mishwar/screens/account.dart';
 import 'package:mishwar/session.dart';
@@ -55,9 +56,19 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
+  test('a place is shown by its name and street or area', () {
+    String short(String name, String full) => shortName({'name': name, 'display_name': full});
+    expect(short('بلازا مول', 'بلازا مول, شارع نابلس, البالوع, رام الله'), 'بلازا مول، شارع نابلس');
+    expect(short('مطعم', 'مطعم, 60, منطقة ج, رام الله'), 'مطعم، رام الله');
+    expect(short('', '12, شارع الإرسال, رام الله'), '12، شارع الإرسال');
+  });
+
   test('errors are shown in Arabic by code, never in the server\'s English', () {
     expect(ApiError(422, 'OUTSIDE_SERVICE_AREA', 'x').text, contains('رام الله والبيرة'));
     expect(ApiError(500, 'SOMETHING_NEW', 'x').text, isNot(contains('x')));
+    final until = DateTime(2027, 1, 1, 13, 4, 30).toUtc().toIso8601String();
+    expect(ApiError(429, 'LOGIN_LOCKED', 'x', {'until': until}).text, contains('13:05'));
+    expect(ApiError(429, 'LOGIN_LOCKED', 'x').text, contains('لاحقاً'));
     expect(ApiError(422, 'VALIDATION_ERROR', 'x', {'phone': 'bad'}).text, contains('رقم الهاتف'));
     expect(
       ApiError(403, 'ACCOUNT_RESTRICTED', 'x', {'status': 'blocked', 'reason': 'مخالفة'}).text,

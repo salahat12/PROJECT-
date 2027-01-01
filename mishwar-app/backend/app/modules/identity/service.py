@@ -6,13 +6,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import AppError
-from app.core.security import create_access_token, hash_password, verify_password
-from app.modules.identity import schemas
+from app.core.security import hash_password, verify_password
+from app.modules.identity import schemas, sessions
 from app.modules.identity.models import (
     AccountAction,
     AccountActionType,
     Driver,
-    RevokedToken,
     Role,
     User,
     UserStatus,
@@ -21,6 +20,8 @@ from app.modules.identity.models import (
     VerificationStatus,
 )
 from app.modules.notifications.service import notify
+
+_NO_ACCOUNT_HASH = hash_password("no account has this password")
 
 
 def _phone_taken(db: Session, phone: str) -> bool:
@@ -112,20 +113,17 @@ def ensure_not_restricted(db: Session, user: User) -> None:
 
 
 def login(db: Session, data: schemas.LoginRequest) -> schemas.TokenResponse:
+    sessions.count_attempt(db, data.phone)  # UC-03 3a: refused while the number is locked
     user = db.scalar(select(User).where(User.phone == data.phone))
-    # FR-05: the message never says which field was wrong.
-    if user is None or not verify_password(data.password, user.password_hash):
+    # FR-05: the message never says which field was wrong, and an unknown number takes as long.
+    right = verify_password(data.password, user.password_hash if user else _NO_ACCOUNT_HASH)
+    if user is None or not right:
         raise AppError(401, "INVALID_CREDENTIALS", "Phone number or password is incorrect.")
+    sessions.forget_attempts(db, data.phone)
     ensure_not_restricted(db, user)
-    token, _, expires_at = create_access_token(user.user_id, user.role.value)
+    token, expires_at = sessions.open_session(db, user)
     return schemas.TokenResponse(access_token=token, expires_at=expires_at, role=user.role,
                                  user_id=user.user_id)
-
-
-def logout(db: Session, user: User, jti: str, expires_at: datetime) -> None:
-    if db.get(RevokedToken, jti) is None:
-        db.add(RevokedToken(jti=jti, user_id=user.user_id, expires_at=expires_at))
-        db.commit()
 
 
 def update_me(db: Session, user: User, data: schemas.MeUpdate) -> User:

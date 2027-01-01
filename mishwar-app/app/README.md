@@ -37,9 +37,8 @@ flutter run -d chrome --web-port 5000 -t lib/main_admin.dart --dart-define=API_U
 
 | Page | Use case / FRs |
 |---|---|
-| Today (first page): the day's rides as a board, a timeline and per driver; today or yesterday | UC-16; FR-88 |
 | Trips: live list and map, status history, offers, filters, day, unpaid rides | UC-16; FR-88 |
-| Driver applications: photos, ask for a clearer photo, approve, or reject with a reason | UC-15; FR-86, FR-87 |
+| Driver applications: approve, or reject with a reason | UC-15; FR-86, FR-87 |
 | Accounts: search, warn, suspend until a day, block, reactivate | UC-17; FR-89 |
 | Prices: new version with an example before confirming, and earlier versions | UC-18; FR-91 |
 | Action log, read-only | FR-90 |
@@ -50,20 +49,15 @@ reports (Build Step 2), and different permission levels for admins.
 
 ## Tests
 
-`flutter test` (14 tests). On 25 Dec 2026 a full ride was also run in two browser windows (passenger and
+`flutter test` (15 tests). On 25 Dec 2026 a full ride was also run in two browser windows (passenger and
 driver) against the real backend and OSRM: registration, live approval, address search, quote, request, offer, tracking,
 cash, ratings, history, no driver found, and cancellation during an offer. The dashboard was run the same way,
-on a desktop and a phone-size window. **The app has not been run on an
-Android or iOS phone yet.**
+on a desktop and a phone-size window. On 1 Jan 2027 both ran again with the
+team's own OSRM and Nominatim. **The app has not been run on an Android or iOS phone yet.**
 
 ## Before the pilot
 
-- **Map:** drawn from OpenFreeMap (OpenStreetMap data, no key, no request limit, no uptime guarantee). The style is
-  `assets/map/mishwar.json`, made by `python3 tool/map_style.py`. A build can switch to an image tile server with
-  `--dart-define=TILE_URL=https://.../{z}/{x}/{y}.png`. Keep the credit line on the map.
-- **Routes and address search:** `NOMINATIM_URL` and the backend's `OSRM_URL` still point to public servers that allow
-  light development use only. The pilot needs the team's own servers or an agreement with a provider.
-- **Web pages:** do not add `dir="rtl"` to `web/index.html`; it shifts the map inside the dashboard.
+- `TILE_URL`, `NOMINATIM_URL` and the backend's `OSRM_URL` point to public servers that allow light development use
+  only. The pilot needs the team's own servers for the last two: see `../maps/README.md`.
 - The driver must keep the app open: location in the background and push notifications (Firebase) are not built.
 - Release builds need HTTPS and a signing key.
-- "Call driver" (FR-116) opens the phone's dialler; it has not been tried on a real phone yet.

@@ -173,7 +173,7 @@ class RideLocation(Base):
     ride_id: Mapped[int] = mapped_column(ForeignKey("rides.ride_id"), index=True)
     driver_id: Mapped[int] = mapped_column(ForeignKey("drivers.driver_id"))
     point = mapped_column(Geography("POINT", srid=4326, spatial_index=False))
-    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class Payment(Base):

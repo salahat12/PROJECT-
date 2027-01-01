@@ -6,7 +6,7 @@ import struct
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -364,6 +364,15 @@ def update_location(db: Session, user: User, data: schemas.LocationUpdate,
             emit(db, [ride.passenger_id], f"ride:{ride.ride_id}", "driver.location",
                  {"ride_id": ride.ride_id, "lat": data.lat, "lng": data.lng, "recorded_at": at})
     db.commit()
+
+
+def delete_old_locations(db: Session, now: datetime) -> int:
+    """NFR-11: the route of a ride is kept for 90 days. The ride itself stays."""
+    limit = now - timedelta(days=get_settings().location_history_days)
+    gone = db.execute(delete(RideLocation).where(RideLocation.recorded_at < limit)
+                      .execution_options(synchronize_session=False)).rowcount
+    db.commit()
+    return gone
 
 
 def last_location(db: Session, user: User, ride_id: int) -> schemas.LocationOut:

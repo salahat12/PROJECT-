@@ -1,0 +1,71 @@
+# The team's own road-routing (OSRM) and address-search (Nominatim) servers.
+# Start:  docker compose -f docker-compose.yml -f docker-compose.maps.yml up --build
+# The first start downloads the map and prepares it; see maps/README.md.
+services:
+  api:
+    environment:
+      OSRM_URL: http://osrm:5000
+    depends_on:
+      osrm:
+        condition: service_started
+
+  map-data:
+    build: ./maps
+    environment:
+      MAP_URL: ${MAP_URL:-https://download.openstreetmap.fr/extracts/asia/israel_and_palestine-latest.osm.pbf}
+      # west,south,east,north: wider than the service area, so that roads around it can be used
+      MAP_AREA: ${MAP_AREA:-35.05,31.75,35.40,32.05}
+    volumes:
+      - map-data:/data
+
+  osrm-prepare:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    depends_on:
+      map-data:
+        condition: service_completed_successfully
+    volumes:
+      - map-data:/data
+    command: >
+      sh -c "test -f /data/osrm-ready || (osrm-extract -p /opt/car.lua /data/area.osm.pbf
+      && osrm-partition /data/area.osrm && osrm-customize /data/area.osrm && touch /data/osrm-ready)"
+
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    depends_on:
+      osrm-prepare:
+        condition: service_completed_successfully
+    volumes:
+      - map-data:/data:ro
+    # Only the backend uses OSRM, so the port is open on this computer only.
+    ports:
+      - "127.0.0.1:5001:5000"
+    command: osrm-routed --algorithm mld /data/area.osrm
+    restart: unless-stopped
+
+  nominatim:
+    image: mediagis/nominatim:5.3.3
+    depends_on:
+      map-data:
+        condition: service_completed_successfully
+    environment:
+      PBF_PATH: /data/area.osm.pbf
+      NOMINATIM_PASSWORD: ${NOMINATIM_PASSWORD:-change-me}
+      FREEZE: "true"
+      # The image expects a large server; these suit a small one and a small map.
+      POSTGRES_SHARED_BUFFERS: 256MB
+      POSTGRES_MAINTENANCE_WORK_MEM: 256MB
+      POSTGRES_AUTOVACUUM_WORK_MEM: 128MB
+      POSTGRES_EFFECTIVE_CACHE_SIZE: 1GB
+      GUNICORN_WORKERS: "2"
+    shm_size: 512mb
+    volumes:
+      - map-data:/data:ro
+      - nominatim-data:/var/lib/postgresql/16/main
+    # The app calls it directly: NOMINATIM_URL=http://<this computer>:8080
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  map-data:
+  nominatim-data:

@@ -1,6 +1,5 @@
 """Password hashing (Argon2) and access tokens (JWT)."""
 import uuid
-from datetime import UTC, datetime, timedelta
 
 import jwt
 from argon2 import PasswordHasher
@@ -22,15 +21,16 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: int, role: str) -> tuple[str, str, datetime]:
-    """Returns (token, jti, expires_at). The token carries user ID and role (UC-03 step 4)."""
+def create_access_token(user_id: int, role: str) -> tuple[str, str]:
+    """Returns (token, jti). The token carries user ID and role (UC-03 step 4). It has no end date
+    of its own: it works only while its row in `sessions` exists and is in use (NFR-07)."""
     s = get_settings()
     jti = uuid.uuid4().hex
-    expires_at = datetime.now(UTC) + timedelta(minutes=s.access_token_minutes)
-    payload = {"sub": str(user_id), "role": role, "jti": jti, "exp": expires_at}
-    return jwt.encode(payload, s.jwt_secret, algorithm=s.jwt_algorithm), jti, expires_at
+    payload = {"sub": str(user_id), "role": role, "jti": jti}
+    return jwt.encode(payload, s.jwt_secret, algorithm=s.jwt_algorithm), jti
 
 
 def decode_access_token(token: str) -> dict:
     s = get_settings()
-    return jwt.decode(token, s.jwt_secret, algorithms=[s.jwt_algorithm])
+    return jwt.decode(token, s.jwt_secret, algorithms=[s.jwt_algorithm],
+                      options={"require": ["sub", "jti"]})

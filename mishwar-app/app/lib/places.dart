@@ -13,11 +13,18 @@ const _headers = {'User-Agent': 'mishwar-app/0.1 (graduation project)'};
 
 class SearchFailed implements Exception {}
 
-String _short(Map<String, dynamic> j) {
+/// Administrative names in the map data that do not help anyone find a place.
+final _notHelpful = RegExp(r'^(منطقة [أبج]|يهودا والسامرة|مجلس .* الإقليمي)$');
+
+/// "name، street or area", from a Nominatim answer.
+String shortName(Map<String, dynamic> j) {
   final name = '${j['name'] ?? ''}'.trim();
-  final parts = '${j['display_name'] ?? ''}'.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+  final parts = [
+    for (final s in '${j['display_name'] ?? ''}'.split(',').map((s) => s.trim()))
+      if (s.isNotEmpty && !_notHelpful.hasMatch(s)) s,
+  ];
   if (name.isEmpty) return parts.take(2).join('، ');
-  final area = parts.where((p) => p != name).firstOrNull;
+  final area = parts.where((p) => p != name && int.tryParse(p) == null).firstOrNull;
   return area == null ? name : '$name، $area';
 }
 
@@ -44,7 +51,7 @@ Future<List<Place>> searchPlaces(String text) async {
   });
   return [
     for (final j in list as List)
-      Place(LatLng(double.parse('${j['lat']}'), double.parse('${j['lon']}')), _short(j as Map<String, dynamic>)),
+      Place(LatLng(double.parse('${j['lat']}'), double.parse('${j['lon']}')), shortName(j as Map<String, dynamic>)),
   ];
 }
 
@@ -52,7 +59,7 @@ Future<List<Place>> searchPlaces(String text) async {
 Future<String?> nameOf(LatLng p) async {
   try {
     final j = await _get('reverse', {'lat': '${p.latitude}', 'lon': '${p.longitude}', 'zoom': '18'});
-    final name = j is Map<String, dynamic> && j['error'] == null ? _short(j) : '';
+    final name = j is Map<String, dynamic> && j['error'] == null ? shortName(j) : '';
     return name.isEmpty ? null : (name.length > 250 ? name.substring(0, 250) : name);
   } on SearchFailed {
     return null;

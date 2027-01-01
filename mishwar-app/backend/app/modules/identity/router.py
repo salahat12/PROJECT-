@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.db.session import get_db
-from app.modules.identity import photos, schemas, service
+from app.modules.identity import photos, schemas, service, sessions
 from app.modules.identity.deps import AuthContext, current_user, get_auth, require_role
 from app.modules.identity.models import PhotoKind, Role, User, VerificationStatus
 
@@ -45,7 +45,7 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db)):
 
 @auth_router.post("/logout", status_code=http.HTTP_204_NO_CONTENT)
 def logout(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)):
-    service.logout(db, auth.user, auth.jti, auth.expires_at)
+    sessions.close_session(db, auth.jti)
 
 
 @me_router.get("", response_model=schemas.MeOut)

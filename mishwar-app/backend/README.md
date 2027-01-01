@@ -51,7 +51,7 @@ fares in Ramallah before any public use. 3 km costs ₪12.50, and ₪14.80 for C
 window and the service-area box. They are environment settings in `app/core/config.py`.
 
 **Routing.** `OSRM_URL` points to an OSRM server (decision: OSM + OSRM). The public demo server is
-for development only; the pilot needs the team's own OSRM with the Palestine extract.
+for development only. The team's own OSRM and address search start with one command: see `../maps/README.md`.
 
 Automated tests use recorded OSRM answers; one live quote against the public demo server was also checked (25 Dec 2026).
 
@@ -147,7 +147,13 @@ ruff check .
 - **Phone numbers:** Palestinian mobiles (059, 056). A local number starting with 0 is stored as +970 [ASSUMPTION].
 - **National ID:** 9 digits [ASSUMPTION].
 - **Password rule:** at least 8 characters with letters and digits (FR-04, PLACEHOLDER).
-- **Token lifetime:** 7 days (PLACEHOLDER until the team decides).
-- **Logout:** a `revoked_tokens` table was added to the ERD so that a token stops working after logout (FR-07).
+- **Sessions:** each log-in has a row in `sessions` (an addition to the ERD). Logout deletes it (FR-07), and it ends after
+  30 days without use (NFR-07, `SESSION_IDLE_DAYS`). Migration 0006 ends the sessions that were open before it.
+- **Log-in lock (UC-03 3a):** 5 wrong passwords within 15 minutes lock log-in for that phone number for 15 minutes, with
+  error 429 `LOGIN_LOCKED`. Unregistered numbers lock in the same way, so the lock does not show who has an account.
+  Sessions that are already open go on working. Anyone who knows a number can lock it: for the pilot, also limit requests
+  per address at the HTTPS proxy.
+- **Ride positions (NFR-11):** deleted after 90 days (`LOCATION_HISTORY_DAYS`) by an hourly job. The ride, its fare and its
+  history stay. There is no way yet to keep the route of a ride that is still being investigated after 90 days.
 - **Suspensions:** an expired suspension is lifted automatically at the next login.
 - **Vehicle types:** Car 4 (factor 1.0) and Comfort Car 4 (factor 1.3) are seeded by the first migration (FR-99).
