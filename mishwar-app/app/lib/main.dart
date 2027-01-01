@@ -5,10 +5,12 @@ import 'screens/account.dart';
 import 'screens/driver_home.dart';
 import 'screens/passenger_home.dart';
 import 'session.dart';
+import 'widgets.dart';
 import 'theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await prepareMaps();
   runApp(MishwarApp(session: Session(Api(), SecureTokenStore())..start()));
 }
 

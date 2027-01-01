@@ -50,7 +50,7 @@ reports (Build Step 2), and different permission levels for admins.
 
 ## Tests
 
-`flutter test` (12 tests). On 25 Dec 2026 a full ride was also run in two browser windows (passenger and
+`flutter test` (14 tests). On 25 Dec 2026 a full ride was also run in two browser windows (passenger and
 driver) against the real backend and OSRM: registration, live approval, address search, quote, request, offer, tracking,
 cash, ratings, history, no driver found, and cancellation during an offer. The dashboard was run the same way,
 on a desktop and a phone-size window. **The app has not been run on an
@@ -58,8 +58,12 @@ Android or iOS phone yet.**
 
 ## Before the pilot
 
-- `TILE_URL`, `NOMINATIM_URL` and the backend's `OSRM_URL` point to public servers that allow light development use
-  only. The pilot needs the team's own servers or an agreement with a provider.
+- **Map:** drawn from OpenFreeMap (OpenStreetMap data, no key, no request limit, no uptime guarantee). The style is
+  `assets/map/mishwar.json`, made by `python3 tool/map_style.py`. A build can switch to an image tile server with
+  `--dart-define=TILE_URL=https://.../{z}/{x}/{y}.png`. Keep the credit line on the map.
+- **Routes and address search:** `NOMINATIM_URL` and the backend's `OSRM_URL` still point to public servers that allow
+  light development use only. The pilot needs the team's own servers or an agreement with a provider.
+- **Web pages:** do not add `dir="rtl"` to `web/index.html`; it shifts the map inside the dashboard.
 - The driver must keep the app open: location in the background and push notifications (Firebase) are not built.
 - Release builds need HTTPS and a signing key.
 - "Call driver" (FR-116) opens the phone's dialler; it has not been tried on a real phone yet.

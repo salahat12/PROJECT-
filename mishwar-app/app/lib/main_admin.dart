@@ -4,11 +4,13 @@ import 'admin/dashboard.dart';
 import 'api.dart';
 import 'screens/account.dart';
 import 'session.dart';
+import 'widgets.dart';
 import 'theme.dart';
 
 /// Admin web dashboard (decision D-13): flutter run -d chrome -t lib/main_admin.dart
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await prepareMaps();
   final session = Session(Api(), SecureTokenStore('admin_token'), realtime: false, forAdmins: true);
   runApp(AdminApp(session: session..start()));
 }

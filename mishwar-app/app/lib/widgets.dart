@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_maplibre/flutter_map_maplibre.dart' show MapLibreLayer;
 import 'package:latlong2/latlong.dart';
+import 'package:maplibre/maplibre.dart' show MapLibreNetwork, MapStyle;
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -380,9 +383,19 @@ class _LoaderState<T> extends State<Loader<T>> {
 
 const ramallah = LatLng(31.9038, 35.2034);
 
-/// OpenStreetMap. The public tile server is for development only: before the pilot, set TILE_URL
-/// to a provider the team has an agreement with.
-const _tiles = String.fromEnvironment('TILE_URL', defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+/// The map is drawn from OpenFreeMap vector tiles (OpenStreetMap data, no key) with the style in
+/// assets/map/mishwar.json, made by tool/map_style.py. OpenFreeMap gives no uptime guarantee, so a build can
+/// switch to any image tile server with --dart-define=TILE_URL=https://.../{z}/{x}/{y}.png.
+const _tiles = String.fromEnvironment('TILE_URL');
+
+String? _style;
+
+/// Called once, before the first map. The map server asks every app to name itself. The style is read here
+/// because the map package fails when a map is closed while it is still reading the style from the assets.
+Future<void> prepareMaps() async {
+  MapLibreNetwork.userAgent = 'Mishwar/1.0 (ps.mishwar.mishwar; graduation project)';
+  _style = await rootBundle.loadString('assets/map/mishwar.json');
+}
 
 class MishwarMap extends StatefulWidget {
   const MishwarMap({
@@ -458,7 +471,14 @@ class _MishwarMapState extends State<MishwarMap> {
       onPositionChanged: widget.onMoved == null ? null : (c, byHand) => widget.onMoved!(c.center, byHand),
     ),
     children: [
-      TileLayer(urlTemplate: _tiles, userAgentPackageName: 'ps.mishwar.mishwar'),
+      if (_tiles == '')
+        MapLibreLayer(
+          style: _style == null ? const MapStyle.asset('assets/map/mishwar.json') : MapStyle.json(_style!),
+          loadColor: C.stone,
+          textLanguage: const Locale('ar'),
+        )
+      else
+        TileLayer(urlTemplate: _tiles, userAgentPackageName: 'ps.mishwar.mishwar'),
       if (widget.route.isNotEmpty)
         PolylineLayer(
           polylines: [
@@ -499,7 +519,7 @@ class _MishwarMapState extends State<MishwarMap> {
             child: DecoratedBox(
               decoration: const BoxDecoration(color: Color(0xCCFFFFFF)),
               child: const Text(
-                ' © OpenStreetMap contributors ',
+                _tiles == '' ? ' OpenFreeMap © OpenMapTiles © OpenStreetMap ' : ' © OpenStreetMap contributors ',
                 textDirection: TextDirection.ltr,
                 style: TextStyle(fontSize: 10.5, color: C.muted),
               ),
