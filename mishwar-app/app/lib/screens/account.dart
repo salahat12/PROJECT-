@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../server.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -24,8 +25,9 @@ class Logo extends StatelessWidget {
 }
 
 class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key, this.error, required this.retry});
+  const SplashScreen({super.key, this.error, required this.retry, this.api});
   final String? error;
+  final Api? api;
   final VoidCallback retry;
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -47,6 +49,7 @@ class SplashScreen extends StatelessWidget {
                 style: const TextStyle(color: Colors.white, fontSize: 16),
               ),
               ActionButton(label: 'حاول مرة أخرى', onPressed: () async => retry()),
+              if (testBuild && api != null) ServerButton(api!, color: Colors.white, onChanged: retry),
             ],
           ],
         ),
@@ -149,6 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ],
                           ),
+                          if (testBuild) ServerButton(widget.session.api),
                         ],
                       ),
                     ),

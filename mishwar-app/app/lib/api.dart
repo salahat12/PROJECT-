@@ -99,7 +99,7 @@ class ApiError implements Exception {
 class Api {
   Api({http.Client? client, this.base = apiUrl}) : _client = client ?? http.Client();
   final http.Client _client;
-  final String base;
+  String base;
   String? token;
 
   /// Called when the server refuses the token, so the app returns to the login screen.

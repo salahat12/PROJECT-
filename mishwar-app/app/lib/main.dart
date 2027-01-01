@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'api.dart';
 import 'screens/account.dart';
 import 'screens/driver_home.dart';
 import 'screens/passenger_home.dart';
+import 'server.dart';
 import 'session.dart';
 import 'widgets.dart';
 import 'theme.dart';
@@ -11,7 +11,7 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await prepareMaps();
-  runApp(MishwarApp(session: Session(Api(), SecureTokenStore())..start()));
+  runApp(MishwarApp(session: Session(await openApi(), SecureTokenStore())..start()));
 }
 
 class MishwarApp extends StatelessWidget {
@@ -66,7 +66,7 @@ class _HomeState extends State<_Home> {
   @override
   Widget build(BuildContext context) {
     final s = widget.session;
-    if (s.starting || s.startError != null) return SplashScreen(error: s.startError, retry: s.start);
+    if (s.starting || s.startError != null) return SplashScreen(error: s.startError, retry: s.start, api: s.api);
     if (s.isPassenger) return PassengerHome(session: s);
     if (s.isDriver) return DriverHome(session: s);
     return LoginScreen(session: s);

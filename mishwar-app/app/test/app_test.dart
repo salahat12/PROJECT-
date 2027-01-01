@@ -11,6 +11,7 @@ import 'package:mishwar/models.dart';
 import 'package:mishwar/places.dart';
 import 'package:mishwar/screens/driver_photos.dart';
 import 'package:mishwar/screens/account.dart';
+import 'package:mishwar/server.dart';
 import 'package:mishwar/session.dart';
 import 'package:mishwar/theme.dart';
 import 'package:mishwar/widgets.dart';
@@ -56,6 +57,15 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
+  test('a tester can type the server address in any usual form', () {
+    expect(serverBase(' 192.168.1.10 '), 'http://192.168.1.10:8000/api/v1');
+    expect(serverBase('١٩٢٫١٦٨٫١٫١٠'), 'http://192.168.1.10:8000/api/v1');
+    expect(serverBase('192.168.1.10:9000'), 'http://192.168.1.10:9000/api/v1');
+    expect(serverBase('https://test.example.com/'), 'https://test.example.com/api/v1');
+    expect(serverBase(''), isNull);
+    expect(serverBase('السيرفر'), isNull);
+  });
+
   test('a place is shown by its name and street or area', () {
     String short(String name, String full) => shortName({'name': name, 'display_name': full});
     expect(short('بلازا مول', 'بلازا مول, شارع نابلس, البالوع, رام الله'), 'بلازا مول، شارع نابلس');

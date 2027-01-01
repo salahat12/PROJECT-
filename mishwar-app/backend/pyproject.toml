@@ -14,10 +14,11 @@ dependencies = [
     "argon2-cffi==25.1.0",
     "pyjwt==2.15.1",
     "pillow==13.0.0",
+    "httpx==0.29.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0", "httpx==0.29.0", "ruff==0.17.7"]
+dev = ["pytest==9.2.0", "ruff==0.17.7"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
